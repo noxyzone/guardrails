@@ -5,12 +5,10 @@ excludes = [
   "**/*.app/**",
   "**/*.xcodeproj/xcshareddata/xcodecloud/manifest.json",
   "*.xcodeproj/xcshareddata/xcodecloud/manifest.json",
-  ".aidlc-rule-details/**",
   ".agents/skills/.system/**",
   ".config/karabiner/**",
   ".config/wezterm/colors/NocturnalZone.toml",
   ".config/zed/themes/nocturnalzone.json",
-  "aidlc-docs/**",
   "artifacts/**",
   "knowledge/wiki/state.json",
 ]
