@@ -15,12 +15,12 @@ for required in \
     'default: changed' \
     '^  detect_changes:' \
     '^  ubuntu_guardrails:' \
-    '^  macos_guardrails:' \
+    '^  swift_guardrails:' \
     '^  quality_gates:' \
     'name: Confirm guardrail jobs' \
     'needs\.detect_changes\.result' \
     'needs\.ubuntu_guardrails\.result' \
-    'needs\.macos_guardrails\.result' \
+    'needs\.swift_guardrails\.result' \
     'quality-gate-scope-args\.sh' \
     'SCOPE_INPUT: \$\{\{ inputs\.scope \}\}' \
     '--scope "\$SCOPE_INPUT"' \
@@ -45,14 +45,13 @@ for required in \
     '\[\[ "\$\(\.guardrails/bin/linux-x86_64/shfmt --version\)" == "v3\.13\.1" \]\]' \
     '\[\[ "\$\(\.guardrails/bin/linux-x86_64/taplo --version\)" == "taplo 0\.10\.0" \]\]' \
     '\[\[ "\$\(\.guardrails/bin/linux-x86_64/ruff --version\)" == "ruff 0\.15\.22" \]\]' \
-    'app-aarch64-apple-darwin\.zip' \
-    '0a2fef273b0ff1238b8307add911714f92021d25b919fa3ec9b6b2e046bb29cf' \
+    'app-x86_64-unknown-linux-gnu\.zip' \
+    '611f9e5e76f2611ecea1a35dd3468ceedf600641a11224b80341d79c6ee7b9dd' \
     'printf '\''%s\\n'\'' "\$SWIFT_TOOLS_BIN" >> "\$GITHUB_PATH"' \
     'ast-grep version mismatch: expected 0\.44\.1' \
-    'chmod \+x \.guardrails/bin/macos-arm64/swiftformat \.guardrails/bin/macos-arm64/swiftlint' \
-    'printf '\''%s\\n'\'' "\$GITHUB_WORKSPACE/\.guardrails/bin/macos-arm64" >> "\$GITHUB_PATH"' \
-    '\[\[ "\$\(\.guardrails/bin/macos-arm64/swiftformat --version\)" == "0\.61\.1" \]\]' \
-    '\[\[ "\$\(\.guardrails/bin/macos-arm64/swiftlint version\)" == "0\.63\.2" \]\]' \
+    'chmod \+x \.guardrails/bin/linux-x86_64/swiftformat' \
+    'printf '\''%s\\n'\'' "\$GITHUB_WORKSPACE/\.guardrails/bin/linux-x86_64" >> "\$GITHUB_PATH"' \
+    '\[\[ "\$\(\.guardrails/bin/linux-x86_64/swiftformat --version\)" == "0\.61\.1" \]\]' \
     'GH_TOKEN: \$\{\{ github\.token \}\}' \
     'gh release download v1\.7\.12 --repo rhysd/actionlint --pattern actionlint_1\.7\.12_linux_amd64\.tar\.gz' \
     '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8' \
@@ -110,8 +109,8 @@ for required in \
     '\[\[ "\$\(\.guardrails/bin/linux-x86_64/shfmt --version\)" == "v3\.13\.1" \]\]' \
     '\[\[ "\$\(\.guardrails/bin/linux-x86_64/taplo --version\)" == "taplo 0\.10\.0" \]\]' \
     '\[\[ "\$\(\.guardrails/bin/linux-x86_64/ruff --version\)" == "ruff 0\.15\.22" \]\]' \
-    'chmod \+x \.guardrails/bin/macos-arm64/swiftformat' \
-    '\[\[ "\$\(\.guardrails/bin/macos-arm64/swiftformat --version\)" == "0\.61\.1" \]\]'; do
+    'chmod \+x \.guardrails/bin/linux-x86_64/swiftformat' \
+    '\[\[ "\$\(\.guardrails/bin/linux-x86_64/swiftformat --version\)" == "0\.61\.1" \]\]'; do
     if ! rg -q -- "$required" "$TREEFMT_WORKFLOW"; then
         echo "FAIL: Treefmt workflow must match the pinned QualityGates formatter contract: $required" >&2
         exit 1
@@ -140,23 +139,23 @@ for forbidden in \
     'gh release download v2\.5\.0 --repo numtide/treefmt' \
     'gh release download v3\.13\.1 --repo mvdan/sh' \
     'gh release download 0\.10\.0 --repo tamasfe/taplo' \
-    'gh release download 0\.61\.1 --repo nicklockwood/SwiftFormat'; do
+    'gh release download 0\.61\.1 --repo nicklockwood/SwiftFormat' \
+    'runs-on: macos' \
+    'bin/macos-arm64'; do
     if rg -q -- "$forbidden" "$TREEFMT_WORKFLOW"; then
         echo "FAIL: Treefmt workflow contains a mutable formatter dependency: $forbidden" >&2
         exit 1
     fi
 done
 
-# SwiftLint単独workflowもQualityGatesと同じvendored binaryを使う。
+# SwiftLint単独workflowもQualityGatesと同じくSourceKit同梱の公式コンテナ経由で実行する。
 # shellcheck disable=SC2016
 for required in \
     'uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803' \
-    'lfs: true' \
-    'chmod +x .guardrails/bin/macos-arm64/swiftlint' \
-    '[[ "$(.guardrails/bin/macos-arm64/swiftlint version)" == "0.63.2" ]]' \
-    'export PATH="$GITHUB_WORKSPACE/.guardrails/bin/macos-arm64:/usr/bin:/bin"'; do
+    'runs-on: ubuntu-latest' \
+    'xargs bash .guardrails/scripts/swiftlint.sh lint --force-exclude --no-cache --config .guardrails/.swiftlint.yml'; do
     if ! grep -Fq "$required" "$SWIFTLINT_WORKFLOW"; then
-        echo "FAIL: SwiftLint workflow must use the vendored 0.63.2 binary: $required" >&2
+        echo "FAIL: SwiftLint workflow must run the SourceKit-enabled official container: $required" >&2
         exit 1
     fi
 done
@@ -165,6 +164,8 @@ for forbidden in \
     'uses: actions/checkout@v[0-9]' \
     'brew install swiftlint' \
     'gh release download' \
+    'runs-on: macos' \
+    'bin/macos-arm64' \
     'portable_swiftlint.zip'; do
     if rg -q -- "$forbidden" "$SWIFTLINT_WORKFLOW"; then
         echo "FAIL: SwiftLint workflow contains a mutable tool dependency: $forbidden" >&2
@@ -172,19 +173,37 @@ for forbidden in \
     fi
 done
 
-expected_manifest_row=$'swiftlint\tmacos-arm64\t0.63.2\thttps://github.com/realm/SwiftLint/releases/download/0.63.2/portable_swiftlint.zip\tc59a405c85f95b92ced677a500804e081596a4cae4a6a485af76065557d6ed29\t2991cdee904be388d6d15e9cea560c3d6b0d8c009462b8261ed608709b7712c7\tlicenses/swiftlint.txt'
-grep -Fxq "$expected_manifest_row" "$VENDORED_TOOLS_MANIFEST" || {
-    echo "FAIL: vendored tools manifest must pin SwiftLint provenance and integrity" >&2
-    exit 1
-}
-[[ "$(shasum -a 256 "$ROOT_DIR/bin/macos-arm64/swiftlint" | awk '{print $1}')" == "2991cdee904be388d6d15e9cea560c3d6b0d8c009462b8261ed608709b7712c7" ]] || {
-    echo "FAIL: vendored SwiftLint binary checksum mismatch" >&2
-    exit 1
-}
-[[ -f "$ROOT_DIR/licenses/swiftlint.txt" ]] || {
-    echo "FAIL: vendored SwiftLint license is missing" >&2
-    exit 1
-}
+# SwiftゲートはLinuxで実行するため、両platformのvendoredバイナリをmanifestで固定する。
+# shellcheck disable=SC2016
+for expected_manifest_row in \
+    $'swiftlint\tmacos-arm64\t0.63.2\thttps://github.com/realm/SwiftLint/releases/download/0.63.2/portable_swiftlint.zip\tc59a405c85f95b92ced677a500804e081596a4cae4a6a485af76065557d6ed29\t2991cdee904be388d6d15e9cea560c3d6b0d8c009462b8261ed608709b7712c7\tlicenses/swiftlint.txt' \
+    $'swiftformat\tmacos-arm64\t0.61.1\thttps://github.com/nicklockwood/SwiftFormat/releases/download/0.61.1/swiftformat.zip\tb990400779aceb7d7020796eb9ba814d4480543f671d38fc0ff48cb72f04c584\td14c7131931da8c37c670c73b9c58f5bb09ef0f99d73e6630b1d98d5e321b1ce\tlicenses/swiftformat.txt' \
+    $'swiftformat\tlinux-x86_64\t0.61.1\thttps://github.com/nicklockwood/SwiftFormat/releases/download/0.61.1/swiftformat_linux.zip\t7bc8706e3fd51963f1f29eb99098ebdf482f3497fa527c68e6cf75cbee29c77a\t48733c194fbafb7dc6eea44b9b0225c3710026fa12deb4052d3dcfe0799ba309\tlicenses/swiftformat.txt'; do
+    grep -Fxq "$expected_manifest_row" "$VENDORED_TOOLS_MANIFEST" || {
+        echo "FAIL: vendored tools manifest must pin Swift tool provenance and integrity: $expected_manifest_row" >&2
+        exit 1
+    }
+done
+
+# shellcheck disable=SC2016
+for binary_entry in \
+    'bin/macos-arm64/swiftlint:2991cdee904be388d6d15e9cea560c3d6b0d8c009462b8261ed608709b7712c7' \
+    'bin/macos-arm64/swiftformat:d14c7131931da8c37c670c73b9c58f5bb09ef0f99d73e6630b1d98d5e321b1ce' \
+    'bin/linux-x86_64/swiftformat:48733c194fbafb7dc6eea44b9b0225c3710026fa12deb4052d3dcfe0799ba309'; do
+    binary_path="${binary_entry%%:*}"
+    binary_sha="${binary_entry##*:}"
+    [[ "$(shasum -a 256 "$ROOT_DIR/$binary_path" | awk '{print $1}')" == "$binary_sha" ]] || {
+        echo "FAIL: vendored binary checksum mismatch: $binary_path" >&2
+        exit 1
+    }
+done
+
+for license_path in licenses/swiftlint.txt licenses/swiftformat.txt; do
+    [[ -f "$ROOT_DIR/$license_path" ]] || {
+        echo "FAIL: vendored tool license is missing: $license_path" >&2
+        exit 1
+    }
+done
 
 # shellcheck disable=SC2016
 for required in \
@@ -228,7 +247,7 @@ for required in \
     'xargs -0 -r ruff check --' \
     'xargs -0 -r shellcheck --' \
     'xargs -0 ast-grep scan --config .guardrails/sgconfig.yml --report-style short --' \
-    'xargs -0 swiftlint lint --force-exclude --no-cache --config .guardrails/.swiftlint.yml --' \
+    'xargs -0 bash .guardrails/scripts/swiftlint.sh lint --force-exclude --no-cache --config .guardrails/.swiftlint.yml --' \
     'while IFS= read -r -d '\'''\'' path; do' \
     'printf '\''./%s\0'\'' "$path"' \
     'done <"$targets" | xargs -0 swiftformat --lint --config .guardrails/.swiftformat'; do
@@ -255,6 +274,8 @@ for forbidden in \
     'gh release download 0\.63\.2 --repo realm/SwiftLint' \
     'portable_swiftlint\.zip' \
     'brew install swiftlint' \
+    'runs-on: macos' \
+    'bin/macos-arm64' \
     'xargs -0 swiftformat --lint --config .guardrails/.swiftformat <"\$targets"' \
     'range_mode=direct' \
     'scope_args=\(--all\)' \
@@ -280,7 +301,7 @@ if rg -Fq 'xargs -0 swiftformat --lint --config .guardrails/.swiftformat --' "$W
     exit 1
 fi
 
-if [[ "$(rg -c 'sha256sum --check --strict' "$WORKFLOW")" != "6" ]]; then
+if [[ "$(rg -c 'sha256sum --check --strict' "$WORKFLOW")" != "7" ]]; then
     echo "FAIL: every downloaded release asset must have an exact SHA-256 check" >&2
     exit 1
 fi

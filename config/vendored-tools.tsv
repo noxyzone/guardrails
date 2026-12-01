@@ -1,2 +1,4 @@
 tool	platform	version	source_url	asset_sha256	binary_sha256	license_path
+swiftformat	linux-x86_64	0.61.1	https://github.com/nicklockwood/SwiftFormat/releases/download/0.61.1/swiftformat_linux.zip	7bc8706e3fd51963f1f29eb99098ebdf482f3497fa527c68e6cf75cbee29c77a	48733c194fbafb7dc6eea44b9b0225c3710026fa12deb4052d3dcfe0799ba309	licenses/swiftformat.txt
+swiftformat	macos-arm64	0.61.1	https://github.com/nicklockwood/SwiftFormat/releases/download/0.61.1/swiftformat.zip	b990400779aceb7d7020796eb9ba814d4480543f671d38fc0ff48cb72f04c584	d14c7131931da8c37c670c73b9c58f5bb09ef0f99d73e6630b1d98d5e321b1ce	licenses/swiftformat.txt
 swiftlint	macos-arm64	0.63.2	https://github.com/realm/SwiftLint/releases/download/0.63.2/portable_swiftlint.zip	c59a405c85f95b92ced677a500804e081596a4cae4a6a485af76065557d6ed29	2991cdee904be388d6d15e9cea560c3d6b0d8c009462b8261ed608709b7712c7	licenses/swiftlint.txt

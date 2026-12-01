@@ -60,7 +60,7 @@ jobs:
           .guardrails/scripts/treefmt-check.sh --check --without-swiftformat --repo "$GITHUB_WORKSPACE"
 
   swiftformat:
-    runs-on: macos-15
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
@@ -84,8 +84,8 @@ jobs:
         run: |
           set -euo pipefail
 
-          chmod +x .guardrails/bin/macos-arm64/swiftformat
-          [[ "$(.guardrails/bin/macos-arm64/swiftformat --version)" == "0.61.1" ]]
+          chmod +x .guardrails/bin/linux-x86_64/swiftformat
+          [[ "$(.guardrails/bin/linux-x86_64/swiftformat --version)" == "0.61.1" ]]
 
       - name: Verify shared formatter config links
         run: |
@@ -100,7 +100,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          export PATH="$GITHUB_WORKSPACE/.guardrails/bin/macos-arm64:/usr/bin:/bin"
+          export PATH="$GITHUB_WORKSPACE/.guardrails/bin/linux-x86_64:/usr/bin:/bin"
           swift_files="$(git ls-files '*.swift' ':!:DerivedData/**' ':!:.build/**' ':!:build/**')"
           if [ -n "$swift_files" ]; then
             printf '%s\n' "$swift_files" | xargs swiftformat --lint --config .guardrails/.swiftformat

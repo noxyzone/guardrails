@@ -1,0 +1,5 @@
+struct ParityFormatSample {
+    func load(_ source: [String: Int]) -> Int {
+            return source["key"] ?? 0
+    }
+}

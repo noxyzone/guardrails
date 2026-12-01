@@ -235,7 +235,7 @@ for required in \
     'xargs -0 -r oxlint -c .guardrails/.oxlintrc.json --' \
     'xargs -0 -r zizmor --offline --no-progress --config .guardrails/.zizmor.yml --' \
     'xargs -0 -r shellcheck --' \
-    'xargs -0 swiftlint lint' \
+    'xargs -0 bash .guardrails/scripts/swiftlint.sh lint' \
     'xargs -0 swiftformat --lint'; do
     if ! rg -Fq "$required" "$WORKFLOW"; then
         printf 'FAIL: QualityGates does not preserve safe file arguments: %s\n' "$required" >&2

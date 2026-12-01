@@ -1,0 +1,5 @@
+violations.swift:12:9: warning: (statement_position)
+violations.swift:3:35: error: (force_cast)
+violations.swift:4:9: error: (no_print_call)
+violations.swift:5:22: error: (no_try_optional)
+Done linting! Found 4 violations, 3 serious in 2 files.

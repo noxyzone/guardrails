@@ -78,11 +78,11 @@ pre-commitでは共有対象抽出scriptが作成したindex snapshot上のstage
 - gitleaks
   symlinkと存在しないpathを除外し、標準ルールを継承する`gitleaks-default.toml`と、追加ルールの共有`.gitleaks.toml`を両方検査します。前者は照合済みの文書SHA-256値3件だけを`generic-api-key`から完全一致で除外し、未知のハッシュや別の秘密情報は除外しません。SecretLint recommendで検出していたnpm token、低entropy GitHub PAT、汎用password代入も追加ルールで維持し、ダミー値と文書ハッシュの陽性・陰性を`tests/gitleaks-config-test.sh`で固定します。
 - QualityGates
-  PRの変更ファイルを判定し、対象ファイル種別がないjobはskipします。Ubuntu側でActionlint、zizmor、gitleaks、GoFormat、Treefmtの非Swift対象、TextSpacing、Typos、YAMLLint、Localization、MarkdownLint、Oxlint、OSV-Scanner、Ruff、Shebang、ShellCheck、LLMCLIStreamを実行し、macOS側でast-grep、SwiftLint、SwiftFormatを実行します。最後に`quality_gates`jobで結果を集約します。Actionlintとzizmorは`.github/workflows`直下の`.yml`と`.yaml`だけを読み、削除済みworkflowとサブディレクトリは対象にしません。OSV-Scannerは`Package.resolved`を含むlockfile変更を検査します。
+  PRの変更ファイルを判定し、対象ファイル種別がないjobはskipします。Ubuntu側でActionlint、zizmor、gitleaks、GoFormat、Treefmtの非Swift対象、TextSpacing、Typos、YAMLLint、Localization、MarkdownLint、Oxlint、OSV-Scanner、Ruff、Shebang、ShellCheck、LLMCLIStreamを実行し、Swift変更時は同じUbuntu側でast-grep、SwiftLint、SwiftFormatを実行します。SwiftLintはSourceKit同梱の公式コンテナ、ast-grepとSwiftFormatはvendored Linuxバイナリを使います。最後に`quality_gates`jobで結果を集約します。Actionlintとzizmorは`.github/workflows`直下の`.yml`と`.yaml`だけを読み、削除済みworkflowとサブディレクトリは対象にしません。OSV-Scannerは`Package.resolved`を含むlockfile変更を検査します。
 - GoFormat
   Go 1.25.0の`gofmt`を使い、変更された`*.go`だけをcheck-onlyで検査します。`go.mod`が変更された場合は、同じリポジトリの全tracked `*.go`へ対象を拡張します。整形や再stageは行いません。
 - Treefmt
-  `treefmt.toml`に従います。除外は2層です。共有`guardrails/treefmt.toml`の`[formatter.prettier].excludes`が`artifacts/**`、`aidlc-docs/**`、`.config/karabiner/**`、`knowledge/wiki/state.json`等を対象ごとに除外し、`scripts/quality-gate-path-filter.sh`が全formatter共通の除外として`.agents/skills/.system/**`、`bin/**`、`.github/quality-gates/node_modules/**`、`.pi/agent/models-store.json`を追加します。`models-store.json`はPiが`checkedAt`等を自動更新する生成キャッシュであり、同じ階層の手保守設定は整形対象に残します。GitHubActionsでは非Swift整形をUbuntuのTreefmt jobで実行し、SwiftFormatだけをmacOS jobへ分離します。repoローカルの`.swiftformat`は許可せず、共有`guardrails/.swiftformat`を使います。
+  `treefmt.toml`に従います。除外は2層です。共有`guardrails/treefmt.toml`の`[formatter.prettier].excludes`が`artifacts/**`、`aidlc-docs/**`、`.config/karabiner/**`、`knowledge/wiki/state.json`等を対象ごとに除外し、`scripts/quality-gate-path-filter.sh`が全formatter共通の除外として`.agents/skills/.system/**`、`bin/**`、`.github/quality-gates/node_modules/**`、`.pi/agent/models-store.json`を追加します。`models-store.json`はPiが`checkedAt`等を自動更新する生成キャッシュであり、同じ階層の手保守設定は整形対象に残します。GitHubActionsでは非Swift整形をTreefmt jobで、Swift整形を`treefmt.yml`の`swiftformat` jobで実行し、どちらもUbuntu上で動かします。repoローカルの`.swiftformat`は許可せず、共有`guardrails/.swiftformat`を使います。
 - TextSpacing
   `.claude/plugins/`、`.claude/todos/`、`.claude/cache/`、`.claude/projects/`、`.claude/plans/`、`.claude/shell-snapshots/`、`node_modules/`、`contrib/`、`artifacts/`、`pipedream/html/`を除外します。
 - Typos
@@ -90,7 +90,7 @@ pre-commitでは共有対象抽出scriptが作成したindex snapshot上のstage
 - Localization
   `sourceLanguage`が`en`で、`extractionState`が`stale`ではない英語source keyに`ja`ローカライズを要求します。URL、絶対path、`HEAD@{}`、記号/数値/format placeholderのみのキーは除外します。SwiftUI自動抽出に乗らない`NSMenuItem(title:)`、`Action(title:)`、`panel.title/message`、`column.title`の直書きを検出します。
 - SwiftLint
-  `.swiftlint.yml`の`excluded`に従います。現在は`DerivedData`、`.build`、`build`を除外します。SwiftLintのerrorはブロックし、warningは原則ブロックしません。禁止したいwarningは`.swiftlint.yml`でerrorへ昇格します。
+  `.swiftlint.yml`の`excluded`に従います。現在は`DerivedData`、`.build`、`build`を除外します。SwiftLintのerrorはブロックし、warningは原則ブロックしません。禁止したいwarningは`.swiftlint.yml`でerrorへ昇格します。CIはSourceKit同梱の公式コンテナ、ローカルXcodeビルドフェーズはvendored macOSバイナリで実行します。
 - MarkdownLint
   各repoの`.markdownlintignore`に従います。
 - Oxlint
@@ -118,13 +118,14 @@ pre-commitでは共有対象抽出scriptが作成したindex snapshot上のstage
 
 - `unit_tests`: fake toolを使うwrapper検証と、`rg`/`jq`/GNU timeoutなどの共通基盤で完結する静的・fixture検証を実行します。
 - `real_tool_tests`: `ast-grep-no-derived-count-property-test.sh`、`gofmt-check-test.sh`、`gitleaks-config-test.sh`、`osv-scanner-swift-lockfile-test.sh`、`oxlint-config-test.sh`、`treefmt-real-tools-test.sh`、`typos-check-repo-config-test.sh`、`typos-config-test.sh`、`yamllint-config-test.sh`、`zizmor-config-test.sh`を対象に、vendored binary（`bin/linux-x86_64/`、`.github/quality-gates/node_modules/`）とCI都度DLする`typos`/`yamllint`/`ast-grep`/`gitleaks`/`osv-scanner`/`oxlint`/`zizmor`を用意してから実行します。Treefmtの統合検証は本番Ubuntu jobと同じ`--without-swiftformat`を使い、未整形入力の拒否と整形済み入力の成功を両方確認します。
-- `macos_vendored_tools`: `vendored-macos-tools-runtime-test.sh`をmacOSで実行し、vendored SwiftLintとSwiftFormatの実バージョンを確認します。macOSバイナリをUbuntuで起動することなく検証を継続し、`tests`集約jobはこのjobの成功も必須にします。
+- `linux_vendored_tools`: `vendored-linux-tools-runtime-test.sh`をUbuntuで実行し、vendored SwiftFormatのSHA-256と実バージョンをmanifestと照合します。続けて`swift-tools-parity-test.sh`で、SwiftLintはSourceKit同梱の公式コンテナ、SwiftFormatはvendoredバイナリの指摘列と整形判定をfixtureで確認します。
+- `macos_vendored_tools`: `vendored-macos-tools-runtime-test.sh`をmacOSで実行し、vendored SwiftLintとSwiftFormatの実バージョンを確認します。同じ`swift-tools-parity-test.sh`を実行し、両platformの判定が同じfixture期待値に一致することを固定します。macOSバイナリをUbuntuで起動することなく検証を継続し、`tests`集約jobは両jobの成功も必須にします。
 
-新しい`tests/*.sh`を追加した場合、実物ツールが必要なら`.github/workflows/tests.yml`で対応する実ツールjobへ配線し、`unit_tests`の収集対象から明示的に除外してください。macOS専用の検証はmacOS jobへ配線します。追加を忘れても`unit_tests`側で失敗するため、無言でスキップされることはありません。
+新しい`tests/*.sh`を追加した場合、実物ツールが必要なら`.github/workflows/tests.yml`で対応する実ツールjobへ配線し、`unit_tests`の収集対象から明示的に除外してください。platform専用の検証は対応するvendored tools jobへ、両platformで同じ結果を要求する検証は両jobへ配線します。追加を忘れても`unit_tests`側で失敗するため、無言でスキップされることはありません。
 
 ## Vendoredツール
 
-CIとローカル環境は`bin/<platform>/`にGit LFSでcommitした同一バイナリを使います。バージョン、公式配布元、配布物とバイナリのSHA-256、ライセンスpathは`config/vendored-tools.tsv`を正本とします。現在、macOS向けSwiftLint 0.63.2をvendoredツールとして管理します。
+CIとローカル環境は`bin/<platform>/`にGit LFSでcommitした同一バイナリを使います。バージョン、公式配布元、配布物とバイナリのSHA-256、ライセンスpathは`config/vendored-tools.tsv`を正本とします。現在、SwiftFormat 0.61.1をmacOS（`macos-arm64`）とLinux（`linux-x86_64`）の両platform向けに管理し、SwiftLint 0.63.2はmacOSのvendoredバイナリとLinuxの公式コンテナ（`ghcr.io/realm/swiftlint`をtagとdigestで固定）で管理します。Linuxの静的SwiftLintバイナリはSourceKitを積まず`statement_position`と`print()`・`try?`禁止のcustom ruleを黙って飛ばすため使いません。`scripts/swiftlint.sh`はlintの前に同じfixtureでSourceKit依存ルールの評価を確認し、評価できなければ失敗します。CIのSwiftゲートはLinux、ローカルのXcodeビルドフェーズはmacOSのバイナリを使います（GUARDRAILS-ADR-0004）。
 
 ## 設定ファイル
 

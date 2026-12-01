@@ -33,7 +33,8 @@ jobs:
           set -euo pipefail
 
           # Real-tool fixtures (including both Typos tests) run in
-          # real_tool_tests; vendored macOS binaries run in macos_vendored_tools.
+          # real_tool_tests; vendored platform binaries run in the
+          # linux_vendored_tools and macos_vendored_tools jobs.
           # Any other tests/*.sh added later
           # is picked up here by default; if it actually needs a real tool it
           # will fail loudly with a "command not found" error rather than being
@@ -46,9 +47,11 @@ jobs:
               tests/gitleaks-config-test.sh | \
               tests/osv-scanner-swift-lockfile-test.sh | \
               tests/oxlint-config-test.sh | \
+              tests/swift-tools-parity-test.sh | \
               tests/treefmt-real-tools-test.sh | \
               tests/typos-check-repo-config-test.sh | \
               tests/typos-config-test.sh | \
+              tests/vendored-linux-tools-runtime-test.sh | \
               tests/vendored-macos-tools-runtime-test.sh | \
               tests/yamllint-config-test.sh | \
               tests/zizmor-config-test.sh)
@@ -219,6 +222,24 @@ jobs:
           done
           exit "$status"
 
+  linux_vendored_tools:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          lfs: true
+
+      - name: Verify vendored Linux tools
+        run: ./tests/vendored-linux-tools-runtime-test.sh
+
+      - name: Verify Swift tool parity
+        run: ./tests/swift-tools-parity-test.sh
+
   macos_vendored_tools:
     runs-on: macos-15
     timeout-minutes: 5
@@ -234,6 +255,9 @@ jobs:
       - name: Verify vendored macOS tools
         run: ./tests/vendored-macos-tools-runtime-test.sh
 
+      - name: Verify Swift tool parity
+        run: ./tests/swift-tools-parity-test.sh
+
   tests:
     if: ${{ always() }}
     runs-on: ubuntu-latest
@@ -241,6 +265,7 @@ jobs:
     needs:
       - unit_tests
       - real_tool_tests
+      - linux_vendored_tools
       - macos_vendored_tools
     permissions:
       contents: read
@@ -249,7 +274,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          for result in "${{ needs.unit_tests.result }}" "${{ needs.real_tool_tests.result }}" "${{ needs.macos_vendored_tools.result }}"; do
+          for result in "${{ needs.unit_tests.result }}" "${{ needs.real_tool_tests.result }}" "${{ needs.linux_vendored_tools.result }}" "${{ needs.macos_vendored_tools.result }}"; do
             if [[ "$result" != "success" ]]; then
               echo "::error::test job did not succeed: $result"
               exit 1

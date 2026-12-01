@@ -427,9 +427,9 @@ jobs:
           tr '\0' '\n' <"$RUNNER_TEMP/quality-gate-targets/shell.bin" >"$llm_cli_stream_files"
           .guardrails/scripts/llm-cli-stream-check.sh --files-from "$llm_cli_stream_files" --repo "$GITHUB_WORKSPACE"
 
-  macos_guardrails:
+  swift_guardrails:
     if: ${{ needs.detect_changes.outputs.swift == 'true' || needs.detect_changes.outputs.ast_grep == 'true' }}
-    runs-on: macos-15
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     needs:
       - detect_changes
@@ -487,8 +487,8 @@ jobs:
 
           swift_tools_tmp="$(mktemp -d)"
           mkdir -p "$SWIFT_TOOLS_BIN"
-          gh release download 0.44.1 --repo ast-grep/ast-grep --pattern app-aarch64-apple-darwin.zip --output "$swift_tools_tmp/ast-grep.zip"
-          printf '%s  %s\n' '0a2fef273b0ff1238b8307add911714f92021d25b919fa3ec9b6b2e046bb29cf' "$swift_tools_tmp/ast-grep.zip" | shasum -a 256 -c -
+          gh release download 0.44.1 --repo ast-grep/ast-grep --pattern app-x86_64-unknown-linux-gnu.zip --output "$swift_tools_tmp/ast-grep.zip"
+          printf '%s  %s\n' '611f9e5e76f2611ecea1a35dd3468ceedf600641a11224b80341d79c6ee7b9dd' "$swift_tools_tmp/ast-grep.zip" | sha256sum --check --strict
           unzip -q "$swift_tools_tmp/ast-grep.zip" -d "$swift_tools_tmp/ast-grep"
           install "$swift_tools_tmp/ast-grep/ast-grep" "$SWIFT_TOOLS_BIN/ast-grep"
           install "$swift_tools_tmp/ast-grep/sg" "$SWIFT_TOOLS_BIN/sg"
@@ -499,14 +499,13 @@ jobs:
             exit 1
           fi
 
-      - name: Verify vendored Swift tool versions
+      - name: Verify vendored SwiftFormat version
         run: |
           set -euo pipefail
 
-          chmod +x .guardrails/bin/macos-arm64/swiftformat .guardrails/bin/macos-arm64/swiftlint
-          printf '%s\n' "$GITHUB_WORKSPACE/.guardrails/bin/macos-arm64" >> "$GITHUB_PATH"
-          [[ "$(.guardrails/bin/macos-arm64/swiftformat --version)" == "0.61.1" ]]
-          [[ "$(.guardrails/bin/macos-arm64/swiftlint version)" == "0.63.2" ]]
+          chmod +x .guardrails/bin/linux-x86_64/swiftformat
+          printf '%s\n' "$GITHUB_WORKSPACE/.guardrails/bin/linux-x86_64" >> "$GITHUB_PATH"
+          [[ "$(.guardrails/bin/linux-x86_64/swiftformat --version)" == "0.61.1" ]]
 
       - name: Run ast-grep
         if: ${{ needs.detect_changes.outputs.ast_grep == 'true' }}
@@ -518,13 +517,16 @@ jobs:
             xargs -0 ast-grep scan --config .guardrails/sgconfig.yml --report-style short -- <"$targets"
           fi
 
+      # SourceKit依存ルール（statement_positionとprint()/try?禁止custom rule）を評価できる
+      # 公式コンテナで実行する。SourceKitが使えないと検出されないまま通るため、
+      # scripts/swiftlint.shがlint前にfixtureで評価を確認し、失敗させる。
       - name: Run SwiftLint
         run: |
           set -euo pipefail
 
           targets="$RUNNER_TEMP/quality-gate-targets/swift.bin"
           if [[ -s "$targets" ]]; then
-            xargs -0 swiftlint lint --force-exclude --no-cache --config .guardrails/.swiftlint.yml -- <"$targets"
+            xargs -0 bash .guardrails/scripts/swiftlint.sh lint --force-exclude --no-cache --config .guardrails/.swiftlint.yml -- <"$targets"
           fi
 
       - name: Verify shared formatter config links
@@ -554,7 +556,7 @@ jobs:
     needs:
       - detect_changes
       - ubuntu_guardrails
-      - macos_guardrails
+      - swift_guardrails
     permissions:
       contents: read
     steps:
@@ -566,7 +568,7 @@ jobs:
             echo "::error::detect-changes job did not succeed"
             exit 1
           fi
-          for result in "${{ needs.ubuntu_guardrails.result }}" "${{ needs.macos_guardrails.result }}"; do
+          for result in "${{ needs.ubuntu_guardrails.result }}" "${{ needs.swift_guardrails.result }}"; do
             case "$result" in
               success|skipped) ;;
               *)

@@ -21,18 +21,31 @@ require_text() {
 
 unit_job="$(job_body unit_tests)"
 real_job="$(job_body real_tool_tests)"
+linux_job="$(job_body linux_vendored_tools)"
 mac_job="$(job_body macos_vendored_tools)"
 aggregate_job="$(job_body tests)"
 
 require_text "$unit_job" "tests/vendored-macos-tools-runtime-test.sh | \\" 'unit tests must exclude macOS runtime tests'
+require_text "$unit_job" "tests/vendored-linux-tools-runtime-test.sh | \\" 'unit tests must exclude Linux runtime tests'
+require_text "$unit_job" "tests/swift-tools-parity-test.sh | \\" 'unit tests must exclude Swift tool parity tests'
 require_text "$unit_job" "tests/typos-check-repo-config-test.sh | \\" 'unit tests must exclude real Typos tests'
 require_text "$real_job" "tests/typos-check-repo-config-test.sh \\" 'real-tool tests must run the repository Typos test'
+require_text "$linux_job" 'runs-on: ubuntu-latest' 'vendored Linux tools must run on Linux'
+require_text "$linux_job" 'uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803' 'Linux checkout must stay pinned'
+require_text "$linux_job" 'persist-credentials: false' 'Linux checkout must not persist credentials'
+require_text "$linux_job" 'lfs: true' 'Linux checkout must fetch vendored binaries'
+require_text "$linux_job" './tests/vendored-linux-tools-runtime-test.sh' 'Linux job must execute its runtime test'
+require_text "$linux_job" './tests/swift-tools-parity-test.sh' 'Linux job must execute the Swift tool parity test'
 require_text "$mac_job" 'runs-on: macos-15' 'vendored tools must run on macOS'
 require_text "$mac_job" 'uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803' 'macOS checkout must stay pinned'
 require_text "$mac_job" 'persist-credentials: false' 'macOS checkout must not persist credentials'
 require_text "$mac_job" 'lfs: true' 'macOS checkout must fetch vendored binaries'
 require_text "$mac_job" './tests/vendored-macos-tools-runtime-test.sh' 'macOS job must execute its runtime test'
+require_text "$mac_job" './tests/swift-tools-parity-test.sh' 'macOS job must execute the Swift tool parity test'
+require_text "$aggregate_job" '- linux_vendored_tools' 'aggregate must depend on Linux runtime tests'
 require_text "$aggregate_job" '- macos_vendored_tools' 'aggregate must depend on macOS runtime tests'
+# shellcheck disable=SC2016
+require_text "$aggregate_job" '${{ needs.linux_vendored_tools.result }}' 'aggregate must require Linux success'
 # shellcheck disable=SC2016
 require_text "$aggregate_job" '${{ needs.macos_vendored_tools.result }}' 'aggregate must require macOS success'
 
@@ -48,13 +61,20 @@ for test_path in "$ROOT_DIR"/tests/*.sh; do
     test_path="tests/${test_path##*/}"
     excluded="$(reference_count "$unit_job" "$test_path")"
     real="$(reference_count "$real_job" "$test_path")"
+    linux="$(reference_count "$linux_job" "$test_path")"
     mac="$(reference_count "$mac_job" "$test_path")"
     unit=0
     if ((excluded == 0)); then
         unit=1
     fi
-    if ((excluded > 1 || unit + real + mac != 1)); then
-        echo "FAIL: test must be selected exactly once: $test_path (excluded=$excluded unit=$unit real=$real mac=$mac)" >&2
+    # 同一testが両platformのvendored tools jobで走るのは、platform間の
+    # 結果一致を固定するparity testだけに限る。unit/realとの重複は許さない。
+    parity=0
+    if ((mac == 1 && linux == 1 && real == 0 && excluded == 1)); then
+        parity=1
+    fi
+    if ((excluded > 1 || (unit + real + mac + linux != 1 && parity != 1))); then
+        echo "FAIL: test must be selected exactly once, or once per vendored-tools platform: $test_path (excluded=$excluded unit=$unit real=$real linux=$linux mac=$mac)" >&2
         status=1
     fi
 done

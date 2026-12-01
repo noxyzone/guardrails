@@ -33,8 +33,20 @@ verify_tool() {
     fi
 }
 
+manifest_values() {
+    local tool="$1"
+    awk -F '\t' -v tool="$tool" '
+        $1 == tool && $2 == "macos-arm64" { count++; version = $3; sha = $6 }
+        END {
+            if (count != 1 || version == "" || length(sha) != 64 || sha ~ /[^0-9a-f]/) exit 1
+            print version, sha
+        }
+    ' "$ROOT_DIR/config/vendored-tools.tsv"
+}
+
 main() {
-    local manifest_values expected_version expected_sha
+    local values expected_version expected_sha
+
     if [[ "$(uname -s)" != Darwin ]]; then
         echo 'FAIL: vendored macOS runtime test requires macOS' >&2
         return 1
@@ -42,20 +54,18 @@ main() {
 
     # 来歴・license・宣言値自体はLinuxの静的検査で固定する。
     # 実行するこのjobでもmanifestのSHAを照合する。
-    if ! manifest_values="$(awk -F '\t' '
-        $1 == "swiftlint" && $2 == "macos-arm64" { count++; version = $3; sha = $6 }
-        END {
-            if (count != 1 || version == "" || length(sha) != 64 || sha ~ /[^0-9a-f]/) exit 1
-            print version, sha
-        }
-    ' "$ROOT_DIR/config/vendored-tools.tsv")"; then
-        echo 'FAIL: vendored SwiftLint manifest entry is invalid' >&2
-        return 1
-    fi
-    read -r expected_version expected_sha <<<"$manifest_values"
-    verify_tool SwiftLint "$ROOT_DIR/bin/macos-arm64/swiftlint" "$expected_version" "$expected_sha" version || return 1
-    # SwiftFormatはmanifest未登録のため、現行の固定versionを維持する。
-    verify_tool SwiftFormat "$ROOT_DIR/bin/macos-arm64/swiftformat" 0.61.1 - --version || return 1
+    for tool in swiftlint swiftformat; do
+        if ! values="$(manifest_values "$tool")"; then
+            printf 'FAIL: vendored %s macOS manifest entry is invalid\n' "$tool" >&2
+            return 1
+        fi
+        read -r expected_version expected_sha <<<"$values"
+        case "$tool" in
+        swiftlint) verify_tool SwiftLint "$ROOT_DIR/bin/macos-arm64/swiftlint" "$expected_version" "$expected_sha" version || return 1 ;;
+        swiftformat) verify_tool SwiftFormat "$ROOT_DIR/bin/macos-arm64/swiftformat" "$expected_version" "$expected_sha" --version || return 1 ;;
+        esac
+    done
+
     echo 'PASS'
 }
 

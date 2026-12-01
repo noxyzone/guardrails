@@ -1,0 +1,8 @@
+// print(value) and try? makeValue() are examples.
+/// Documentation mentions print(value) and try? makeValue().
+struct ParityCleanSample {
+    let example = "print(value) and try? makeValue()"
+    func load(_ source: [String: Int]) -> Int {
+        source["key"] ?? 0
+    }
+}

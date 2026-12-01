@@ -1,0 +1,17 @@
+struct ParitySample {
+    func load(_ source: [String: Int]) -> Int {
+        let value = source["key"] as! Int
+        print(value)
+        let result = try? makeValue()
+        return result ?? 0
+    }
+
+    func makeValue() throws -> Int {
+        if true {
+            return 1
+        }
+        else {
+            return 2
+        }
+    }
+}
