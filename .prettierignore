@@ -23,6 +23,14 @@
 **/knowledge/wiki/state.json
 **/*.xcodeproj/xcshareddata/xcodecloud/manifest.json
 
+# 生成lockfile（package managerとDependabotが生成するため整形しない。NZ-859）
+**/Package.resolved
+**/composer.lock
+**/npm-shrinkwrap.json
+**/package-lock.json
+**/pnpm-lock.yaml
+**/pubspec.lock
+
 # AIDLC配布・生成物
 **/.aidlc-rule-details/**
 **/aidlc-docs/**
