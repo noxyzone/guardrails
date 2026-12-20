@@ -47,6 +47,7 @@ jobs:
               tests/gitleaks-config-test.sh | \
               tests/osv-scanner-swift-lockfile-test.sh | \
               tests/oxlint-config-test.sh | \
+              tests/prettier-lockfile-exclude-test.sh | \
               tests/swift-tools-parity-test.sh | \
               tests/treefmt-real-tools-test.sh | \
               tests/typos-check-repo-config-test.sh | \
@@ -208,6 +209,7 @@ jobs:
             tests/gitleaks-config-test.sh \
             tests/osv-scanner-swift-lockfile-test.sh \
             tests/oxlint-config-test.sh \
+            tests/prettier-lockfile-exclude-test.sh \
             tests/treefmt-real-tools-test.sh \
             tests/typos-check-repo-config-test.sh \
             tests/typos-config-test.sh \

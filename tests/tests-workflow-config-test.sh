@@ -77,6 +77,16 @@ for test_path in "$ROOT_DIR"/tests/*.sh; do
         echo "FAIL: test must be selected exactly once, or once per vendored-tools platform: $test_path (excluded=$excluded unit=$unit real=$real linux=$linux mac=$mac)" >&2
         status=1
     fi
+    # unit_testsにはapt toolsしか入らない。実体のtreefmt・prettierを前提にするtestは、
+    # それらを導入するreal_tool_testsだけに置く（NZ-940）。前提の書き方は、
+    # toolを列挙する`for tool in`のguardと、個別の`command -v`の両方を見る。
+    if grep -Eq '^[[:space:]]*for tool in (.*[[:space:]])?(treefmt|prettier)([[:space:]].*)?; do$' "$ROOT_DIR/$test_path" ||
+        grep -Eq 'command -v[[:space:]]+(treefmt|prettier)([[:space:]]|$)' "$ROOT_DIR/$test_path"; then
+        if ((excluded != 1 || real != 1)); then
+            echo "FAIL: test that requires real treefmt/prettier must be excluded from unit_tests and listed in real_tool_tests: $test_path (excluded=$excluded real=$real)" >&2
+            status=1
+        fi
+    fi
 done
 
 # shellcheck disable=SC2016
