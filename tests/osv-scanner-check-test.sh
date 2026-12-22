@@ -16,8 +16,8 @@ fi
 
 # shellcheck disable=SC2016
 for required in \
-    'osv: ${{ steps.changed.outputs.osv }}' \
-    'needs.detect_changes.outputs.osv == '\''true'\''' \
+    'if: ${{ steps.changed.outputs.ubuntu == '\''true'\'' && steps.changed.outputs.osv == '\''true'\'' }}' \
+    'steps.changed.outputs.osv == '\''true'\''' \
     'gh release download v2.5.1 --repo google/osv-scanner --pattern osv-scanner_linux_amd64' \
     'f9f25499a2c8cc367b3af45df2ea7eeca7fbccceab9c35079968f4b3652194be' \
     '.guardrails/scripts/osv-scanner-check.sh --files-from "$osv_files" --repo "$GITHUB_WORKSPACE"'; do

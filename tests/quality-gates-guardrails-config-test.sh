@@ -13,14 +13,11 @@ VENDORED_TOOLS_MANIFEST="$ROOT_DIR/config/vendored-tools.tsv"
 for required in \
     'scope:' \
     'default: changed' \
-    '^  detect_changes:' \
-    '^  ubuntu_guardrails:' \
-    '^  swift_guardrails:' \
     '^  quality_gates:' \
-    'name: Confirm guardrail jobs' \
-    'needs\.detect_changes\.result' \
-    'needs\.ubuntu_guardrails\.result' \
-    'needs\.swift_guardrails\.result' \
+    'id: changed' \
+    'if: \$\{\{ steps\.changed\.outputs\.ubuntu == '\''true'\'' \}\}' \
+    'if: \$\{\{ steps\.changed\.outputs\.swift == '\''true'\'' \|\| steps\.changed\.outputs\.ast_grep == '\''true'\'' \}\}' \
+    'if: \$\{\{ steps\.changed\.outputs\.ubuntu == '\''true'\'' \|\| steps\.changed\.outputs\.swift == '\''true'\'' \|\| steps\.changed\.outputs\.ast_grep == '\''true'\'' \}\}' \
     'quality-gate-scope-args\.sh' \
     'SCOPE_INPUT: \$\{\{ inputs\.scope \}\}' \
     '--scope "\$SCOPE_INPUT"' \
@@ -28,12 +25,13 @@ for required in \
     'done <"\$scope_args_file"' \
     'quality-gate-change-detection\.sh' \
     'quality-gate-targets\.sh' \
-    'actionlint: \$\{\{ steps\.changed\.outputs\.actionlint \}\}' \
+    'if: \$\{\{ steps\.changed\.outputs\.ubuntu == '\''true'\'' && steps\.changed\.outputs\.actionlint == '\''true'\'' \}\}' \
     '--base "\$base_sha"' \
     '--head "\$head_sha"' \
     '--output "\$GITHUB_OUTPUT"' \
-    'ast_grep: \$\{\{ steps\.changed\.outputs\.ast_grep \}\}' \
-    'gofmt: \$\{\{ steps\.changed\.outputs\.gofmt \}\}' \
+    'if: \$\{\{ steps\.changed\.outputs\.ast_grep == '\''true'\'' \}\}' \
+    'if: \$\{\{ steps\.changed\.outputs\.ubuntu == '\''true'\'' && steps\.changed\.outputs\.gofmt == '\''true'\'' \}\}' \
+    'for kind in actionlint zizmor gitleaks gofmt treefmt_non_swift text_spacing typos yamllint localization markdownlint oxlint osv ruff shell ast_grep swift; do' \
     'uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803' \
     'uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00' \
     'go-version: "1\.25\.0"' \
@@ -61,7 +59,6 @@ for required in \
     'actionlint -shellcheck= -pyflakes=' \
     '72a930c9a94fc3914aa56835c5b859c892a797d40c1c42638b98d93f16ff519c' \
     '\.guardrails/scripts/localization-check\.sh --files-from "\$localization_files" --repo "\$GITHUB_WORKSPACE"' \
-    'needs\.detect_changes\.outputs\.swift == '\''true'\'' \|\| needs\.detect_changes\.outputs\.ast_grep == '\''true'\''' \
     'ast-grep scan --config \.guardrails/sgconfig\.yml --report-style short' \
     'lfs: true'; do
     if ! rg -q -- "$required" "$WORKFLOW"; then
@@ -70,7 +67,72 @@ for required in \
     fi
 done
 
-for forbidden in 'guardrails-ref:' 'inputs\.guardrails-ref' 'development-integrity' 'DEVELOPMENT_INTEGRITY' 'Development Integrity'; do
+# 1つのjobへまとめたため、変更がないときのskipはstepごとの条件だけで守られる。
+# 変更検出より後のstepは、Ubuntu側ならubuntu、Swift側ならswiftかast_grepの検出結果を条件に持つ。
+step_gates="$(
+    awk '
+        function flush() {
+            if (name != "") {
+                printf "%s\t%s\n", name, cond
+            }
+        }
+        /^      - name: / {
+            flush()
+            name = substr($0, 15)
+            cond = ""
+            next
+        }
+        /^        if: / {
+            cond = substr($0, 13)
+        }
+        END {
+            flush()
+        }
+    ' "$WORKFLOW"
+)"
+side=""
+while IFS=$'\t' read -r step_name step_if; do
+    case "$step_name" in
+    "Checkout repository" | "Checkout guardrails" | "Detect changed files")
+        continue
+        ;;
+    "Prepare changed-file targets")
+        if [[ "$step_if" != "\${{ steps.changed.outputs.ubuntu == 'true' || steps.changed.outputs.swift == 'true' || steps.changed.outputs.ast_grep == 'true' }}" ]]; then
+            echo "FAIL: changed-file targets must be prepared when any guardrail side changed" >&2
+            exit 1
+        fi
+        side="ubuntu"
+        continue
+        ;;
+    "Install ast-grep")
+        side="swift"
+        ;;
+    esac
+    case "$side" in
+    ubuntu)
+        if [[ "$step_if" != *"steps.changed.outputs.ubuntu == 'true'"* ]]; then
+            echo "FAIL: Ubuntu guardrail step must be gated by the ubuntu change output: $step_name" >&2
+            exit 1
+        fi
+        ;;
+    swift)
+        if [[ "$step_if" != *"steps.changed.outputs.swift == 'true'"* && "$step_if" != *"steps.changed.outputs.ast_grep == 'true'"* ]]; then
+            echo "FAIL: Swift guardrail step must be gated by the swift or ast_grep change output: $step_name" >&2
+            exit 1
+        fi
+        ;;
+    *)
+        echo "FAIL: unexpected step before changed-file targets: $step_name" >&2
+        exit 1
+        ;;
+    esac
+done <<<"$step_gates"
+if [[ "$side" != "swift" ]]; then
+    echo "FAIL: QualityGates must keep both Ubuntu and Swift guardrail steps in the quality_gates job" >&2
+    exit 1
+fi
+
+for forbidden in 'guardrails-ref:' 'inputs\.guardrails-ref' 'development-integrity' 'DEVELOPMENT_INTEGRITY' 'Development Integrity' '^  detect_changes:' '^  ubuntu_guardrails:' '^  swift_guardrails:' 'needs\.'; do
     if rg -q -- "$forbidden" "$WORKFLOW"; then
         echo "FAIL: QualityGates must not allow callers to override guardrails/main: $forbidden" >&2
         exit 1
@@ -321,20 +383,20 @@ if rg -q 'git diff --name-only --diff-filter=ACMRT .* \|\| true' "$WORKFLOW"; th
     exit 1
 fi
 
-if [[ "$(rg -c '^          fetch-depth: 0$' "$WORKFLOW")" != "3" ]]; then
-    echo "FAIL: every change-scoped job checkout must define fetch-depth: 0" >&2
+if [[ "$(rg -c '^          fetch-depth: 0$' "$WORKFLOW")" != "1" ]]; then
+    echo "FAIL: the quality gates job checkout must define fetch-depth: 0" >&2
     exit 1
 fi
 
-if [[ "$(rg -c 'quality-gate-scope-args\.sh' "$WORKFLOW")" != "3" ]]; then
+if [[ "$(rg -c 'quality-gate-scope-args\.sh' "$WORKFLOW")" != "2" ]]; then
     echo "FAIL: every change-scoped workflow entrance must use the shared scope resolver" >&2
     exit 1
 fi
-if [[ "$(rg -c '^          SCOPE_INPUT: \$\{\{ inputs\.scope \}\}$' "$WORKFLOW")" != "3" ]]; then
+if [[ "$(rg -c '^          SCOPE_INPUT: \$\{\{ inputs\.scope \}\}$' "$WORKFLOW")" != "2" ]]; then
     echo "FAIL: every change-scoped workflow entrance must isolate scope through the step environment" >&2
     exit 1
 fi
-if [[ "$(rg -c -- '--scope "\$SCOPE_INPUT"' "$WORKFLOW")" != "3" ]]; then
+if [[ "$(rg -c -- '--scope "\$SCOPE_INPUT"' "$WORKFLOW")" != "2" ]]; then
     echo "FAIL: every change-scoped workflow entrance must pass the isolated scope as one shell argument" >&2
     exit 1
 fi
@@ -343,8 +405,8 @@ if rg -q -- '--scope "\$\{\{ inputs\.scope \}\}"' "$WORKFLOW"; then
     exit 1
 fi
 
-if [[ "$(rg -c -- 'lfs: true' "$WORKFLOW")" != "2" ]]; then
-    echo "FAIL: both ubuntu_guardrails and macos_guardrails guardrails checkouts must fetch LFS content" >&2
+if [[ "$(rg -c -- 'lfs: true' "$WORKFLOW")" != "1" ]]; then
+    echo "FAIL: the quality_gates guardrails checkout must fetch LFS content" >&2
     exit 1
 fi
 

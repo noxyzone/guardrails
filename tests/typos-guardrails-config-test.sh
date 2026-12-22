@@ -30,8 +30,8 @@ fi
 
 # shellcheck disable=SC2016
 for required in \
-    'typos: \$\{\{ steps\.changed\.outputs\.typos \}\}' \
-    'needs\.detect_changes\.outputs\.typos == '\''true'\''' \
+    'if: \$\{\{ steps\.changed\.outputs\.ubuntu == '\''true'\'' && steps\.changed\.outputs\.typos == '\''true'\'' \}\}' \
+    'steps\.changed\.outputs\.typos == '\''true'\''' \
     'gh release download v1\.48\.0 --repo crate-ci/typos' \
     '\.guardrails/scripts/typos-check\.sh --files-from "\$typos_files" --repo "\$GITHUB_WORKSPACE"'; do
     if ! rg -q "$required" "$QUALITY_GATES"; then

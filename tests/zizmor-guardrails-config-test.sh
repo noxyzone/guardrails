@@ -23,8 +23,8 @@ fi
 
 # shellcheck disable=SC2016
 for required in \
-    'zizmor: ${{ steps.changed.outputs.zizmor }}' \
-    'needs.detect_changes.outputs.zizmor == '\''true'\''' \
+    'if: ${{ steps.changed.outputs.ubuntu == '\''true'\'' && steps.changed.outputs.zizmor == '\''true'\'' }}' \
+    'steps.changed.outputs.zizmor == '\''true'\''' \
     'gh release download v1.29.0 --repo zizmorcore/zizmor --pattern zizmor-x86_64-unknown-linux-gnu.tar.gz' \
     'dd96df044a6e8538d5f423790f453bdd03d49e5b2bcc38214acc41a2f1297839' \
     'xargs -0 -r zizmor --offline --no-progress --config .guardrails/.zizmor.yml --'; do

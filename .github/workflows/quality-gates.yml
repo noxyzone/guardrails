@@ -10,29 +10,11 @@ on:
         type: string
 
 jobs:
-  detect_changes:
+  quality_gates:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: read
-    outputs:
-      actionlint: ${{ steps.changed.outputs.actionlint }}
-      ast_grep: ${{ steps.changed.outputs.ast_grep }}
-      gitleaks: ${{ steps.changed.outputs.gitleaks }}
-      gofmt: ${{ steps.changed.outputs.gofmt }}
-      localization: ${{ steps.changed.outputs.localization }}
-      markdownlint: ${{ steps.changed.outputs.markdownlint }}
-      osv: ${{ steps.changed.outputs.osv }}
-      oxlint: ${{ steps.changed.outputs.oxlint }}
-      ruff: ${{ steps.changed.outputs.ruff }}
-      shell: ${{ steps.changed.outputs.shell }}
-      swift: ${{ steps.changed.outputs.swift }}
-      text_spacing: ${{ steps.changed.outputs.text_spacing }}
-      treefmt_non_swift: ${{ steps.changed.outputs.treefmt_non_swift }}
-      typos: ${{ steps.changed.outputs.typos }}
-      yamllint: ${{ steps.changed.outputs.yamllint }}
-      zizmor: ${{ steps.changed.outputs.zizmor }}
-      ubuntu: ${{ steps.changed.outputs.ubuntu }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -47,6 +29,7 @@ jobs:
           ref: main
           path: .guardrails
           persist-credentials: false
+          lfs: true
 
       - name: Detect changed files
         id: changed
@@ -72,31 +55,8 @@ jobs:
             "${scope_args[@]}" \
             --output "$GITHUB_OUTPUT"
 
-  ubuntu_guardrails:
-    if: ${{ needs.detect_changes.outputs.ubuntu == 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    needs:
-      - detect_changes
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-
-      - name: Checkout guardrails
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          repository: noxyzone/guardrails
-          ref: main
-          path: .guardrails
-          persist-credentials: false
-          lfs: true
-
       - name: Prepare changed-file targets
+        if: ${{ steps.changed.outputs.ubuntu == 'true' || steps.changed.outputs.swift == 'true' || steps.changed.outputs.ast_grep == 'true' }}
         env:
           SCOPE_INPUT: ${{ inputs.scope }}
         run: |
@@ -116,7 +76,7 @@ jobs:
           done <"$scope_args_file"
           target_dir="$RUNNER_TEMP/quality-gate-targets"
           mkdir -p "$target_dir"
-          for kind in actionlint zizmor gitleaks gofmt treefmt_non_swift text_spacing typos yamllint localization markdownlint oxlint osv ruff shell; do
+          for kind in actionlint zizmor gitleaks gofmt treefmt_non_swift text_spacing typos yamllint localization markdownlint oxlint osv ruff shell ast_grep swift; do
             .guardrails/scripts/quality-gate-targets.sh \
               --repo "$GITHUB_WORKSPACE" \
               "${scope_args[@]}" \
@@ -124,6 +84,7 @@ jobs:
           done
 
       - name: Install apt tools
+        if: ${{ steps.changed.outputs.ubuntu == 'true' }}
         run: |
           set -euo pipefail
 
@@ -132,14 +93,14 @@ jobs:
           gnutimeout --version
 
       - name: Set up Go
-        if: ${{ needs.detect_changes.outputs.gofmt == 'true' }}
+        if: ${{ steps.changed.outputs.ubuntu == 'true' && steps.changed.outputs.gofmt == 'true' }}
         uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00
         with:
           go-version: "1.25.0"
           cache: false
 
       - name: Verify Go formatter version
-        if: ${{ needs.detect_changes.outputs.gofmt == 'true' }}
+        if: ${{ steps.changed.outputs.ubuntu == 'true' && steps.changed.outputs.gofmt == 'true' }}
         run: |
           set -euo pipefail
 
@@ -147,6 +108,7 @@ jobs:
           command -v gofmt >/dev/null
 
       - name: Prepare vendored tools
+        if: ${{ steps.changed.outputs.ubuntu == 'true' }}
         run: |
           set -euo pipefail
 
@@ -159,7 +121,7 @@ jobs:
           [[ "$(.guardrails/bin/linux-x86_64/ruff --version)" == "ruff 0.15.22" ]]
 
       - name: Install actionlint
-        if: ${{ needs.detect_changes.outputs.actionlint == 'true' }}
+        if: ${{ steps.changed.outputs.ubuntu == 'true' && steps.changed.outputs.actionlint == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -175,7 +137,7 @@ jobs:
           [[ "$actionlint_version" == "1.7.12" ]]
 
       - name: Install zizmor
-        if: ${{ needs.detect_changes.outputs.zizmor == 'true' }}
+        if: ${{ steps.changed.outputs.ubuntu == 'true' && steps.changed.outputs.zizmor == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -189,7 +151,7 @@ jobs:
           [[ "$(zizmor --version)" == "zizmor 1.29.0" ]]
 
       - name: Install gitleaks
-        if: ${{ needs.detect_changes.outputs.gitleaks == 'true' }}
+        if: ${{ steps.changed.outputs.ubuntu == 'true' && steps.changed.outputs.gitleaks == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -203,7 +165,7 @@ jobs:
           [[ "$(gitleaks version)" == "8.30.1" ]]
 
       - name: Install OSV-Scanner
-        if: ${{ needs.detect_changes.outputs.osv == 'true' }}
+        if: ${{ steps.changed.outputs.ubuntu == 'true' && steps.changed.outputs.osv == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -218,7 +180,7 @@ jobs:
           [[ "$osv_version" == "osv-scanner version: 2.5.1" ]]
 
       - name: Install Oxlint
-        if: ${{ needs.detect_changes.outputs.oxlint == 'true' }}
+        if: ${{ steps.changed.outputs.ubuntu == 'true' && steps.changed.outputs.oxlint == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -232,7 +194,7 @@ jobs:
           [[ "$(oxlint --version)" == "Version: 1.65.0" ]]
 
       - name: Install Typos
-        if: ${{ needs.detect_changes.outputs.typos == 'true' }}
+        if: ${{ steps.changed.outputs.ubuntu == 'true' && steps.changed.outputs.typos == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -245,7 +207,7 @@ jobs:
           sudo install "$typos_tmp/typos" /usr/local/bin/typos
 
       - name: Install yamllint
-        if: ${{ needs.detect_changes.outputs.yamllint == 'true' }}
+        if: ${{ steps.changed.outputs.ubuntu == 'true' && steps.changed.outputs.yamllint == 'true' }}
         run: |
           set -euo pipefail
 
@@ -254,28 +216,28 @@ jobs:
           [[ "$yamllint_version" == "yamllint 1.38.0" ]]
 
       - name: Run actionlint
-        if: ${{ needs.detect_changes.outputs.actionlint == 'true' }}
+        if: ${{ steps.changed.outputs.ubuntu == 'true' && steps.changed.outputs.actionlint == 'true' }}
         run: |
           set -euo pipefail
 
           xargs -0 -r actionlint -shellcheck= -pyflakes= <"$RUNNER_TEMP/quality-gate-targets/actionlint.bin"
 
       - name: Verify guardrails main references
-        if: ${{ needs.detect_changes.outputs.zizmor == 'true' }}
+        if: ${{ steps.changed.outputs.ubuntu == 'true' && steps.changed.outputs.zizmor == 'true' }}
         run: |
           set -euo pipefail
 
           .guardrails/scripts/guardrails-main-ref-check.sh --repo "$GITHUB_WORKSPACE" --files-from "$RUNNER_TEMP/quality-gate-targets/zizmor.bin"
 
       - name: Run zizmor
-        if: ${{ needs.detect_changes.outputs.zizmor == 'true' }}
+        if: ${{ steps.changed.outputs.ubuntu == 'true' && steps.changed.outputs.zizmor == 'true' }}
         run: |
           set -euo pipefail
 
           xargs -0 -r zizmor --offline --no-progress --config .guardrails/.zizmor.yml -- <"$RUNNER_TEMP/quality-gate-targets/zizmor.bin"
 
       - name: Run gitleaks
-        if: ${{ needs.detect_changes.outputs.gitleaks == 'true' }}
+        if: ${{ steps.changed.outputs.ubuntu == 'true' && steps.changed.outputs.gitleaks == 'true' }}
         run: |
           set -euo pipefail
 
@@ -284,14 +246,14 @@ jobs:
           .guardrails/scripts/gitleaks-check.sh --files-from "$gitleaks_files" --repo "$GITHUB_WORKSPACE"
 
       - name: Run gofmt
-        if: ${{ needs.detect_changes.outputs.gofmt == 'true' }}
+        if: ${{ steps.changed.outputs.ubuntu == 'true' && steps.changed.outputs.gofmt == 'true' }}
         run: |
           set -euo pipefail
 
           .guardrails/scripts/gofmt-check.sh --files-from "$RUNNER_TEMP/quality-gate-targets/gofmt.bin" --repo "$GITHUB_WORKSPACE"
 
       - name: Run Treefmt
-        if: ${{ needs.detect_changes.outputs.treefmt_non_swift == 'true' }}
+        if: ${{ steps.changed.outputs.ubuntu == 'true' && steps.changed.outputs.treefmt_non_swift == 'true' }}
         run: |
           set -euo pipefail
 
@@ -301,7 +263,7 @@ jobs:
           fi
 
       - name: Run TextSpacing
-        if: ${{ needs.detect_changes.outputs.text_spacing == 'true' }}
+        if: ${{ steps.changed.outputs.ubuntu == 'true' && steps.changed.outputs.text_spacing == 'true' }}
         run: |
           set -euo pipefail
 
@@ -310,7 +272,7 @@ jobs:
           .guardrails/scripts/text-spacing-check.sh --files-from "$text_spacing_files" --repo "$GITHUB_WORKSPACE"
 
       - name: Run Typos
-        if: ${{ needs.detect_changes.outputs.typos == 'true' }}
+        if: ${{ steps.changed.outputs.ubuntu == 'true' && steps.changed.outputs.typos == 'true' }}
         run: |
           set -euo pipefail
 
@@ -319,7 +281,7 @@ jobs:
           .guardrails/scripts/typos-check.sh --files-from "$typos_files" --repo "$GITHUB_WORKSPACE"
 
       - name: Run YAMLLint
-        if: ${{ needs.detect_changes.outputs.yamllint == 'true' }}
+        if: ${{ steps.changed.outputs.ubuntu == 'true' && steps.changed.outputs.yamllint == 'true' }}
         run: |
           set -euo pipefail
 
@@ -328,7 +290,7 @@ jobs:
           .guardrails/scripts/yamllint-check.sh --files-from "$yamllint_files" --repo "$GITHUB_WORKSPACE"
 
       - name: Run Localization
-        if: ${{ needs.detect_changes.outputs.localization == 'true' }}
+        if: ${{ steps.changed.outputs.ubuntu == 'true' && steps.changed.outputs.localization == 'true' }}
         run: |
           set -euo pipefail
 
@@ -337,7 +299,7 @@ jobs:
           .guardrails/scripts/localization-check.sh --files-from "$localization_files" --repo "$GITHUB_WORKSPACE"
 
       - name: Run MarkdownLint
-        if: ${{ needs.detect_changes.outputs.markdownlint == 'true' }}
+        if: ${{ steps.changed.outputs.ubuntu == 'true' && steps.changed.outputs.markdownlint == 'true' }}
         run: |
           set -euo pipefail
 
@@ -362,14 +324,14 @@ jobs:
             | xargs -0 -r "$GITHUB_WORKSPACE/.guardrails/.github/quality-gates/node_modules/.bin/markdownlint-cli2" --config .guardrails/.markdownlint-cli2.yaml --
 
       - name: Run Oxlint
-        if: ${{ needs.detect_changes.outputs.oxlint == 'true' }}
+        if: ${{ steps.changed.outputs.ubuntu == 'true' && steps.changed.outputs.oxlint == 'true' }}
         run: |
           set -euo pipefail
 
           xargs -0 -r oxlint -c .guardrails/.oxlintrc.json -- <"$RUNNER_TEMP/quality-gate-targets/oxlint.bin"
 
       - name: Run OSV-Scanner
-        if: ${{ needs.detect_changes.outputs.osv == 'true' }}
+        if: ${{ steps.changed.outputs.ubuntu == 'true' && steps.changed.outputs.osv == 'true' }}
         run: |
           set -euo pipefail
 
@@ -378,14 +340,14 @@ jobs:
           .guardrails/scripts/osv-scanner-check.sh --files-from "$osv_files" --repo "$GITHUB_WORKSPACE"
 
       - name: Run Ruff
-        if: ${{ needs.detect_changes.outputs.ruff == 'true' }}
+        if: ${{ steps.changed.outputs.ubuntu == 'true' && steps.changed.outputs.ruff == 'true' }}
         run: |
           set -euo pipefail
 
           xargs -0 -r ruff check -- <"$RUNNER_TEMP/quality-gate-targets/ruff.bin"
 
       - name: Run Shebang
-        if: ${{ needs.detect_changes.outputs.shell == 'true' }}
+        if: ${{ steps.changed.outputs.ubuntu == 'true' && steps.changed.outputs.shell == 'true' }}
         run: |
           set -euo pipefail
 
@@ -406,7 +368,7 @@ jobs:
           exit "$failed"
 
       - name: Run ShellCheck
-        if: ${{ needs.detect_changes.outputs.shell == 'true' }}
+        if: ${{ steps.changed.outputs.ubuntu == 'true' && steps.changed.outputs.shell == 'true' }}
         run: |
           set -euo pipefail
 
@@ -419,7 +381,7 @@ jobs:
           done <"$RUNNER_TEMP/quality-gate-targets/shell.bin" | xargs -0 -r shellcheck --
 
       - name: Run LLMCLIStream
-        if: ${{ needs.detect_changes.outputs.shell == 'true' }}
+        if: ${{ steps.changed.outputs.ubuntu == 'true' && steps.changed.outputs.shell == 'true' }}
         run: |
           set -euo pipefail
 
@@ -427,58 +389,8 @@ jobs:
           tr '\0' '\n' <"$RUNNER_TEMP/quality-gate-targets/shell.bin" >"$llm_cli_stream_files"
           .guardrails/scripts/llm-cli-stream-check.sh --files-from "$llm_cli_stream_files" --repo "$GITHUB_WORKSPACE"
 
-  swift_guardrails:
-    if: ${{ needs.detect_changes.outputs.swift == 'true' || needs.detect_changes.outputs.ast_grep == 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    needs:
-      - detect_changes
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-
-      - name: Checkout guardrails
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          repository: noxyzone/guardrails
-          ref: main
-          path: .guardrails
-          persist-credentials: false
-          lfs: true
-
-      - name: Prepare changed-file targets
-        env:
-          SCOPE_INPUT: ${{ inputs.scope }}
-        run: |
-          set -euo pipefail
-
-          base_sha="${{ github.event.pull_request.base.sha || github.event.before }}"
-          head_sha="${{ github.event.pull_request.head.sha || github.sha }}"
-          scope_args_file="$RUNNER_TEMP/quality-gate-scope-args.bin"
-          .guardrails/scripts/quality-gate-scope-args.sh \
-            --scope "$SCOPE_INPUT" \
-            --event-name "${{ github.event_name }}" \
-            --base "$base_sha" \
-            --head "$head_sha" >"$scope_args_file"
-          scope_args=()
-          while IFS= read -r -d '' scope_arg; do
-            scope_args+=("$scope_arg")
-          done <"$scope_args_file"
-          target_dir="$RUNNER_TEMP/quality-gate-targets"
-          mkdir -p "$target_dir"
-          for kind in ast_grep swift; do
-            .guardrails/scripts/quality-gate-targets.sh \
-              --repo "$GITHUB_WORKSPACE" \
-              "${scope_args[@]}" \
-              --kind "$kind" >"$target_dir/$kind.bin"
-          done
-
       - name: Install ast-grep
+        if: ${{ steps.changed.outputs.swift == 'true' || steps.changed.outputs.ast_grep == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           SWIFT_TOOLS_BIN: ${{ runner.temp }}/swift-tools-bin
@@ -500,6 +412,7 @@ jobs:
           fi
 
       - name: Verify vendored SwiftFormat version
+        if: ${{ steps.changed.outputs.swift == 'true' || steps.changed.outputs.ast_grep == 'true' }}
         run: |
           set -euo pipefail
 
@@ -508,7 +421,7 @@ jobs:
           [[ "$(.guardrails/bin/linux-x86_64/swiftformat --version)" == "0.61.1" ]]
 
       - name: Run ast-grep
-        if: ${{ needs.detect_changes.outputs.ast_grep == 'true' }}
+        if: ${{ steps.changed.outputs.ast_grep == 'true' }}
         run: |
           set -euo pipefail
 
@@ -521,6 +434,7 @@ jobs:
       # 公式コンテナで実行する。SourceKitが使えないと検出されないまま通るため、
       # scripts/swiftlint.shがlint前にfixtureで評価を確認し、失敗させる。
       - name: Run SwiftLint
+        if: ${{ steps.changed.outputs.swift == 'true' || steps.changed.outputs.ast_grep == 'true' }}
         run: |
           set -euo pipefail
 
@@ -530,6 +444,7 @@ jobs:
           fi
 
       - name: Verify shared formatter config links
+        if: ${{ steps.changed.outputs.swift == 'true' || steps.changed.outputs.ast_grep == 'true' }}
         run: |
           set -euo pipefail
 
@@ -539,6 +454,7 @@ jobs:
           fi
 
       - name: Run SwiftFormat
+        if: ${{ steps.changed.outputs.swift == 'true' || steps.changed.outputs.ast_grep == 'true' }}
         run: |
           set -euo pipefail
 
@@ -548,33 +464,3 @@ jobs:
               printf './%s\0' "$path"
             done <"$targets" | xargs -0 swiftformat --lint --config .guardrails/.swiftformat
           fi
-
-  quality_gates:
-    if: ${{ always() }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    needs:
-      - detect_changes
-      - ubuntu_guardrails
-      - swift_guardrails
-    permissions:
-      contents: read
-    steps:
-      - name: Confirm guardrail jobs
-        run: |
-          set -euo pipefail
-
-          if [[ "${{ needs.detect_changes.result }}" != "success" ]]; then
-            echo "::error::detect-changes job did not succeed"
-            exit 1
-          fi
-          for result in "${{ needs.ubuntu_guardrails.result }}" "${{ needs.swift_guardrails.result }}"; do
-            case "$result" in
-              success|skipped) ;;
-              *)
-                echo "::error::guardrail job did not succeed: $result"
-                exit 1
-                ;;
-            esac
-          done
-          echo "Quality gates completed"

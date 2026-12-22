@@ -30,8 +30,8 @@ fi
 
 # shellcheck disable=SC2016
 for required in \
-    'yamllint: \$\{\{ steps\.changed\.outputs\.yamllint \}\}' \
-    'needs\.detect_changes\.outputs\.yamllint == '\''true'\''' \
+    'if: \$\{\{ steps\.changed\.outputs\.ubuntu == '\''true'\'' && steps\.changed\.outputs\.yamllint == '\''true'\'' \}\}' \
+    'steps\.changed\.outputs\.yamllint == '\''true'\''' \
     'pipx install "yamllint==1\.38\.0"' \
     '\.guardrails/scripts/yamllint-check\.sh --files-from "\$yamllint_files" --repo "\$GITHUB_WORKSPACE"'; do
     if ! rg -q "$required" "$QUALITY_GATES"; then

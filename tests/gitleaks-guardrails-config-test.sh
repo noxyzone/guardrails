@@ -14,8 +14,8 @@ fi
 
 # shellcheck disable=SC2016
 for required in \
-    'gitleaks: ${{ steps.changed.outputs.gitleaks }}' \
-    'needs.detect_changes.outputs.gitleaks == '\''true'\''' \
+    'if: ${{ steps.changed.outputs.ubuntu == '\''true'\'' && steps.changed.outputs.gitleaks == '\''true'\'' }}' \
+    'steps.changed.outputs.gitleaks == '\''true'\''' \
     'gh release download v8.30.1 --repo gitleaks/gitleaks --pattern gitleaks_8.30.1_linux_x64.tar.gz' \
     '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb' \
     '.guardrails/scripts/gitleaks-check.sh --files-from "$gitleaks_files" --repo "$GITHUB_WORKSPACE"'; do

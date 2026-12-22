@@ -43,8 +43,8 @@ fi
 
 # shellcheck disable=SC2016
 for required in \
-    'oxlint: ${{ steps.changed.outputs.oxlint }}' \
-    'needs.detect_changes.outputs.oxlint == '\''true'\''' \
+    'if: ${{ steps.changed.outputs.ubuntu == '\''true'\'' && steps.changed.outputs.oxlint == '\''true'\'' }}' \
+    'steps.changed.outputs.oxlint == '\''true'\''' \
     'gh release download apps_v1.65.0 --repo oxc-project/oxc --pattern oxlint-x86_64-unknown-linux-gnu.tar.gz' \
     '3ee40ecd4355369c8f5b58ad3a9b6de6d0f048c2f23b17b806c6ae7bffda3896' \
     'xargs -0 -r oxlint -c .guardrails/.oxlintrc.json --'; do
