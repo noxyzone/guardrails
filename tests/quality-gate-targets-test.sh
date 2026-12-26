@@ -125,6 +125,45 @@ all_shell_output="$FIXTURE/all-shell.bin"
 "$TARGETS" --repo "$repo" --all --kind shell >"$all_shell_output"
 assert_null_paths "$all_shell_output" "all-mode-tool" "tool"
 
+# 同梱Gitの配布物はshellの対象からだけ外し、自作scriptと似た名前のpathは残す。
+bundled_repo="$FIXTURE/bundled-git-repo"
+bundled_vendor_paths=(
+    "Vendor/BundledGit/2.54.0/Git/bin/git-tool"
+    "Vendor/BundledGit/2.54.0/Git/libexec/git-core/helper.sh"
+)
+bundled_checked_paths=(
+    "Other/Vendor/BundledGit/2.54.0/Git/tool.sh"
+    "Vendor/BundledGit/2.54.0/Git-extra/tool.sh"
+    "Vendor/BundledGit/2.54.0/build.sh"
+    "Vendor/BundledGit/2.54.0/nested/Git/tool.sh"
+    "Vendor/BundledGit/Git/tool.sh"
+    "Vendor/BundledGitExtra/2.54.0/Git/tool.sh"
+    "Vendor/Other/2.54.0/Git/tool.sh"
+    "scripts/bundled-git.sh"
+)
+mkdir -p "$bundled_repo"
+git -C "$bundled_repo" init -q
+bundled_base_commit="$(printf 'base\n' | git -C "$bundled_repo" -c user.email=fixture@example.invalid -c user.name=Fixture commit-tree "$(git -C "$bundled_repo" write-tree)")"
+for bundled_path in "${bundled_vendor_paths[@]}" "${bundled_checked_paths[@]}"; do
+    mkdir -p "$bundled_repo/$(dirname "$bundled_path")"
+    printf '#!/bin/sh\nexit 0\n' >"$bundled_repo/$bundled_path"
+done
+git -C "$bundled_repo" add -- .
+bundled_head_commit="$(printf 'head\n' | git -C "$bundled_repo" -c user.email=fixture@example.invalid -c user.name=Fixture commit-tree "$(git -C "$bundled_repo" write-tree)" -p "$bundled_base_commit")"
+bundled_output="$FIXTURE/bundled-git.bin"
+assert_bundled_targets() {
+    "$TARGETS" --repo "$bundled_repo" "$@" --kind shell >"$bundled_output"
+    assert_null_paths "$bundled_output" "${bundled_checked_paths[@]}"
+    local bundled_kind
+    for bundled_kind in any gitleaks typos; do
+        "$TARGETS" --repo "$bundled_repo" "$@" --kind "$bundled_kind" >"$bundled_output"
+        assert_null_paths "$bundled_output" "${bundled_vendor_paths[@]}" "${bundled_checked_paths[@]}"
+    done
+}
+assert_bundled_targets --staged
+assert_bundled_targets --changed --base "$bundled_base_commit" --head "$bundled_head_commit"
+assert_bundled_targets --all
+
 git -C "$repo" add -- Sources/Changed.swift Sources/Unchanged.swift
 swift_base_tree="$(git -C "$repo" write-tree)"
 swift_base_commit="$(printf 'swift base\n' | git -C "$repo" commit-tree "$swift_base_tree")"

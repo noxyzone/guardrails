@@ -204,6 +204,8 @@ matches_kind() {
         ;;
     ruff) [[ "$path" == *.py ]] ;;
     shell)
+        # GitZoneが同梱するGitの配布物は、配布元のscriptを書き換えないため対象にしない。
+        [[ "$path" =~ ^Vendor/BundledGit/[^/]+/Git/ ]] && return 1
         if [[ "$path" == *.sh ]]; then
             return 0
         fi

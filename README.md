@@ -73,6 +73,8 @@ pre-commitでは共有対象抽出scriptが作成したindex snapshot上のstage
 
 ## 除外ルール
 
+Shebang、ShellCheck、LLMCLIStreamは、GitZoneが同梱するGitの配布物`Vendor/BundledGit/<版>/Git/`を対象にしません。配布元のscriptを書き換えないための除外で、`scripts/quality-gate-targets.sh`の`shell`だけに置きます。gitleaksなどほかの検査、自作のscript、`Vendor/`のほかの場所は対象に残ります。
+
 - GitIdentity
   commit author/committer emailは`@users.noreply.github.com`のみ許可します。
 - gitleaks
@@ -106,7 +108,7 @@ pre-commitでは共有対象抽出scriptが作成したindex snapshot上のstage
 - YAMLLint
   `.yamllint.yml`に従います。`.github/workflows/`はactionlintの担当のため対象外にします。document-startとline-lengthは無効化し、TreefmtがPrettierで整形する`{ }`単一スペースのflow style（`braces`/`brackets`のmax-spaces-inside: 1）を許可します。重複キーなど実際のYAML構文・構造の問題は検出します。
 - Shebang
-  明示除外はありません。
+  上記の同梱Git以外に、明示除外はありません。
 - ShellCheck
   `*/zsh/*`とzsh判定されたshell scriptを除外します。
 - LLMCLIStream
