@@ -13,6 +13,9 @@
 # 配布アプリbundle
 **/*.app/**
 
+# xcodebuildが作る。整形すると、作り直した物とSHA-256が合わなくなる（NZ-1292）
+**/*.xcframework/**
+
 # ローカルruntime状態
 **/.config/karabiner/**
 

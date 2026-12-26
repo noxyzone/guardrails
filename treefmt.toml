@@ -3,6 +3,8 @@ command = "prettier"
 options = ["--config", ".guardrails/prettier.cjs", "--write"]
 excludes = [
   "**/*.app/**",
+  # xcodebuildが作る。整形すると、作り直した物とSHA-256が合わなくなる（NZ-1292）。
+  "**/*.xcframework/**",
   "**/*.xcodeproj/xcshareddata/xcodecloud/manifest.json",
   "*.xcodeproj/xcshareddata/xcodecloud/manifest.json",
   # lockfileはpackage managerとDependabotが生成し、整形は再生成で常に上書きされる。
