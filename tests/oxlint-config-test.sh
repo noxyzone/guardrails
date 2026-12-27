@@ -48,6 +48,13 @@ if oxlint -c "$CONFIG" "$FIXTURE/wrapper-object.ts" >/dev/null 2>&1; then
     exit 1
 fi
 
+# quality-gate-targets.shが*.min.jsを渡さない前提。Oxlintが検査するようになったら、除外を見直す。
+cp "$FIXTURE/syntax-error.js" "$FIXTURE/syntax-error.min.js"
+if ! oxlint -c "$CONFIG" --no-error-on-unmatched-pattern "$FIXTURE/syntax-error.min.js" >/dev/null 2>&1; then
+    echo "FAIL: Oxlint now checks *.min.js; revisit the exclusion in quality-gate-targets.sh" >&2
+    exit 1
+fi
+
 # SHA固定の測定済みfixtureは型の表記だけを許可し、別pathと他の規則は維持する。
 guard_path=".agents/skills/nocturnalzone-evaluating-agent-models/extensions/rcv-budget-guard.ts"
 mkdir -p "$FIXTURE/$(dirname "$guard_path")" "$FIXTURE/other"

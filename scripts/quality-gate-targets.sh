@@ -191,6 +191,8 @@ matches_kind() {
     ast_grep | swift) [[ "$path" == *.swift ]] ;;
     oxlint)
         [[ "${path##*/}" == eslint.config.* ]] && return 1
+        # Oxlintは*.min.jsを自分で外し、残りが0件だと終了1になる。
+        [[ "$path" == *.min.js ]] && return 1
         [[ "$path" =~ \.(cjs|js|mjs|ts|tsx)$ ]]
         ;;
     localization) [[ "$path" == *.swift || "$path" == *.xcstrings ]] ;;

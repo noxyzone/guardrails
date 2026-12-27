@@ -80,6 +80,41 @@ oxlint_output="$FIXTURE/oxlint.bin"
 "$TARGETS" --repo "$oxlint_repo" --staged --kind oxlint >"$oxlint_output"
 assert_null_paths "$oxlint_output" "source.js"
 
+# Oxlintは*.min.jsを自分で外し、残りが0件だと終了1になるため、対象一覧に入れない。
+minified_repo="$FIXTURE/minified-repo"
+mkdir -p "$minified_repo/vendor"
+git -C "$minified_repo" init -q
+git -C "$minified_repo" config user.email fixture@example.invalid
+git -C "$minified_repo" config user.name Fixture
+minified_base_commit="$(printf 'base\n' | git -C "$minified_repo" commit-tree "$(git -C "$minified_repo" write-tree)")"
+printf 'export const bundled=1;\n' >"$minified_repo/vendor/library.min.js"
+git -C "$minified_repo" add -- vendor/library.min.js
+minified_only_commit="$(printf 'minified\n' | git -C "$minified_repo" commit-tree "$(git -C "$minified_repo" write-tree)" -p "$minified_base_commit")"
+minified_output="$FIXTURE/minified.bin"
+minified_changed=(--changed --base "$minified_base_commit" --head "$minified_only_commit")
+
+"$TARGETS" --repo "$minified_repo" --staged --kind oxlint >"$minified_output"
+[[ ! -s "$minified_output" ]] || fail "staged minified JS must not reach Oxlint"
+"$TARGETS" --repo "$minified_repo" --all --kind oxlint >"$minified_output"
+[[ ! -s "$minified_output" ]] || fail "tracked minified JS must not reach Oxlint"
+"$TARGETS" --repo "$minified_repo" "${minified_changed[@]}" --kind oxlint >"$minified_output"
+[[ ! -s "$minified_output" ]] || fail "changed minified JS must not reach Oxlint"
+"$ROOT_DIR/scripts/quality-gate-change-detection.sh" --repo "$minified_repo" "${minified_changed[@]}" --output "$FIXTURE/minified-detection.txt"
+grep -Fxq 'oxlint=false' "$FIXTURE/minified-detection.txt" || fail "minified JS alone must not start the Oxlint step"
+
+# 他の検査からは外さない。
+for minified_kind in any gitleaks typos; do
+    "$TARGETS" --repo "$minified_repo" --staged --kind "$minified_kind" >"$minified_output"
+    assert_null_paths "$minified_output" "vendor/library.min.js"
+done
+
+printf 'export const source = 1;\n' >"$minified_repo/source.js"
+printf 'export const admin = 1;\n' >"$minified_repo/admin.js"
+printf 'export const min = 1;\n' >"$minified_repo/min.js"
+git -C "$minified_repo" add -- source.js admin.js min.js
+"$TARGETS" --repo "$minified_repo" --staged --kind oxlint >"$minified_output"
+assert_null_paths "$minified_output" "admin.js" "min.js" "source.js"
+
 go_repo="$FIXTURE/go-repo"
 mkdir -p "$go_repo/cmd/app" "$go_repo/internal/sample"
 git -C "$go_repo" init -q

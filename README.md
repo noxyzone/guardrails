@@ -96,7 +96,7 @@ Shebang、ShellCheck、LLMCLIStreamは、GitZoneが同梱するGitの配布物`V
 - MarkdownLint
   各repoの`.markdownlintignore`に従います。
 - Oxlint
-  共有`.oxlintrc.json`に従います。JSの構文エラーと、typescript-eslint recommended相当の主要ルール（`no-unused-vars`、`no-explicit-any`、`ban-ts-comment`、`no-wrapper-object-types`）およびcorrectnessをerrorにします。
+  共有`.oxlintrc.json`に従います。JSの構文エラーと、typescript-eslint recommended相当の主要ルール（`no-unused-vars`、`no-explicit-any`、`ban-ts-comment`、`no-wrapper-object-types`）およびcorrectnessをerrorにします。`*.min.js`はOxlint自身が検査しないため対象一覧へ入れず、対象が0件ならOxlintを起動しません。
 - OSV-Scanner
   `Package.resolved`、`package-lock.json`、`pnpm-lock.yaml`、`yarn.lock`、`Cargo.lock`などのlockfileとGoの`go.mod`を対象にします。`go.sum`の変更は同じdirectoryの正本`go.mod`へ対応付け、欠落時は失敗します。認識判定は外部脆弱性DBの件数に依存しません。
 - zizmor
