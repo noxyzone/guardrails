@@ -25,6 +25,12 @@ excludes = [
   ".config/karabiner/**",
   ".config/wezterm/colors/NocturnalZone.toml",
   ".config/zed/themes/nocturnalzone.json",
+  # highlight.jsの公式配布物。整形すると、GitZoneが記録したSHA-256と合わなくなる（NZ-1304）。
+  "GitZone/Resources/Vendor/HighlightJS/gitzone-highlight-dart.min.js",
+  "GitZone/Resources/Vendor/HighlightJS/gitzone-highlight-dockerfile.min.js",
+  "GitZone/Resources/Vendor/HighlightJS/gitzone-highlight-groovy.min.js",
+  "GitZone/Resources/Vendor/HighlightJS/gitzone-highlight-scala.min.js",
+  "GitZone/Resources/Vendor/HighlightJS/gitzone-highlight.min.js",
   "artifacts/**",
   "knowledge/wiki/state.json",
 ]

@@ -41,6 +41,13 @@
 # OpenAI公式skill配布物
 **/.agents/skills/.system/**
 
+# highlight.jsの公式配布物。整形すると、GitZoneが記録したSHA-256と合わなくなる（NZ-1304）
+GitZone/Resources/Vendor/HighlightJS/gitzone-highlight-dart.min.js
+GitZone/Resources/Vendor/HighlightJS/gitzone-highlight-dockerfile.min.js
+GitZone/Resources/Vendor/HighlightJS/gitzone-highlight-groovy.min.js
+GitZone/Resources/Vendor/HighlightJS/gitzone-highlight-scala.min.js
+GitZone/Resources/Vendor/HighlightJS/gitzone-highlight.min.js
+
 # Vendored formatter binaries/dependencies
 bin/**
 .github/quality-gates/node_modules/**

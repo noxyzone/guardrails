@@ -41,6 +41,29 @@ for path in "${excluded[@]}" "${included[@]}"; do
     write_plist "$path"
 done
 
+# GitZoneが同梱するhighlight.jsの配布物は、記録したSHA-256と照合する（NZ-1304）。
+highlight_folder="GitZone/Resources/Vendor/HighlightJS"
+excluded_scripts=(
+    "$highlight_folder/gitzone-highlight-dart.min.js"
+    "$highlight_folder/gitzone-highlight-dockerfile.min.js"
+    "$highlight_folder/gitzone-highlight-groovy.min.js"
+    "$highlight_folder/gitzone-highlight-scala.min.js"
+    "$highlight_folder/gitzone-highlight.min.js"
+)
+# 一覧に無い名前と、ほかの場所の同じ名前は対象に残す。
+included_scripts=(
+    "$highlight_folder/gitzone-highlight-other.min.js"
+    "$highlight_folder/own.js"
+    "Sources/gitzone-highlight.min.js"
+    "nested/$highlight_folder/gitzone-highlight.min.js"
+)
+for path in "${excluded_scripts[@]}" "${included_scripts[@]}"; do
+    mkdir -p "$(dirname "$REPO/$path")"
+    printf 'var a=1;function b(){return a}' >"$REPO/$path"
+done
+excluded+=("${excluded_scripts[@]}")
+included+=("${included_scripts[@]}")
+
 run_check() {
     (
         cd "$REPO"
@@ -57,12 +80,12 @@ prettier_ignored() {
 
 for path in "${excluded[@]}"; do
     if ! output="$(run_check "$path" 2>&1)"; then
-        echo "FAIL: xcframeworkの中をtreefmtの対象にした: $path" >&2
+        echo "FAIL: 整形しないfileをtreefmtの対象にした: $path" >&2
         printf '%s\n' "$output" >&2
         exit 1
     fi
     if ! prettier_ignored "$path"; then
-        echo "FAIL: xcframeworkの中を.prettierignoreで除外していない: $path" >&2
+        echo "FAIL: 整形しないfileを.prettierignoreで除外していない: $path" >&2
         exit 1
     fi
 done
@@ -89,7 +112,7 @@ git -C "$REPO" add -A
     tr '\0' '\n' >"$FIXTURE/gitleaks.txt"
 for path in "${excluded[@]}"; do
     if ! grep -Fxq "$path" "$FIXTURE/gitleaks.txt"; then
-        echo "FAIL: xcframeworkの中を秘密の検査から外した: $path" >&2
+        echo "FAIL: 整形しないfileを秘密の検査から外した: $path" >&2
         exit 1
     fi
 done
