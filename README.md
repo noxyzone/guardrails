@@ -129,6 +129,8 @@ Shebang、ShellCheck、LLMCLIStreamは、GitZoneが同梱するGitの配布物`V
 
 CIとローカル環境は`bin/<platform>/`にGit LFSでcommitした同一バイナリを使います。バージョン、公式配布元、配布物とバイナリのSHA-256、ライセンスpathは`config/vendored-tools.tsv`を正本とします。現在、SwiftFormat 0.61.1をmacOS（`macos-arm64`）とLinux（`linux-x86_64`）の両platform向けに管理し、SwiftLint 0.63.2はmacOSのvendoredバイナリとLinuxの公式コンテナ（`ghcr.io/realm/swiftlint`をtagとdigestで固定）で管理します。Linuxの静的SwiftLintバイナリはSourceKitを積まず`statement_position`と`print()`・`try?`禁止のcustom ruleを黙って飛ばすため使いません。`scripts/swiftlint.sh`はlintの前に同じfixtureでSourceKit依存ルールの評価を確認し、評価できなければ失敗します。CIのSwiftゲートはLinux、ローカルのXcodeビルドフェーズはmacOSのバイナリを使います（GUARDRAILS-ADR-0004）。
 
+`.lfsconfig`では、push時に行うGit LFSのlockの確認だけを外しています。LFSのファイルを変えないpushを、LFSを通さない日常の認証の経路でも送れるようにするためです。LFSのファイルを変えたpushは、今までどおり本体を送れなければ止まります。ほかの設定は置けません（`tests/lfsconfig-locksverify-only-test.sh`が検査、GUARDRAILS-ADR-0005）。
+
 ## 設定ファイル
 
 | ファイル                  | 用途                         |

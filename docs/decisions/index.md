@@ -10,3 +10,4 @@
 | GUARDRAILS-ADR-0002 | ADR  | accepted   | 2026-10-24 | [既知の文書ダイジェストだけを既定の秘密情報検査から除外する](adr/GUARDRAILS-ADR-0002-exact-known-document-digests-in-default-secret-scan.md) | —                     |
 | GUARDRAILS-ADR-0003 | ADR  | superseded | 2026-11-29 | [SwiftゲートをLinuxランナーで実行する](adr/GUARDRAILS-ADR-0003-linux-runner-for-swift-gates.md)                                              | `GUARDRAILS-ADR-0004` |
 | GUARDRAILS-ADR-0004 | ADR  | accepted   | 2026-12-01 | [LinuxのSwiftLintでSourceKit対応公式イメージを使う](adr/GUARDRAILS-ADR-0004-sourcekit-enabled-linux-swiftlint.md)                            | —                     |
+| GUARDRAILS-ADR-0005 | ADR  | accepted   | 2026-12-27 | [Git LFSのlockの確認を外し、LFSのファイルを変えないpushを日常の経路で通す](adr/GUARDRAILS-ADR-0005-disable-lfs-lock-verification.md)         | —                     |
