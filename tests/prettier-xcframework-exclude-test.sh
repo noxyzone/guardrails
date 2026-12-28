@@ -41,22 +41,28 @@ for path in "${excluded[@]}" "${included[@]}"; do
     write_plist "$path"
 done
 
-# GitZoneが同梱するhighlight.jsの配布物は、記録したSHA-256と照合する（NZ-1304）。
-highlight_folder="GitZone/Resources/Vendor/HighlightJS"
-excluded_scripts=(
-    "$highlight_folder/gitzone-highlight-dart.min.js"
-    "$highlight_folder/gitzone-highlight-dockerfile.min.js"
-    "$highlight_folder/gitzone-highlight-groovy.min.js"
-    "$highlight_folder/gitzone-highlight-scala.min.js"
-    "$highlight_folder/gitzone-highlight.min.js"
-)
-# 一覧に無い名前と、ほかの場所の同じ名前は対象に残す。
-included_scripts=(
-    "$highlight_folder/gitzone-highlight-other.min.js"
-    "$highlight_folder/own.js"
-    "Sources/gitzone-highlight.min.js"
-    "nested/$highlight_folder/gitzone-highlight.min.js"
-)
+# GitZone（改名の後はNocturnalArc）が同梱するhighlight.jsの配布物は、記録したSHA-256と照合する（NZ-1304）。
+excluded_scripts=()
+included_scripts=()
+add_highlight_scripts() {
+    local folder="$1/Resources/Vendor/HighlightJS" prefix="$2"
+    excluded_scripts+=(
+        "$folder/$prefix-highlight-dart.min.js"
+        "$folder/$prefix-highlight-dockerfile.min.js"
+        "$folder/$prefix-highlight-groovy.min.js"
+        "$folder/$prefix-highlight-scala.min.js"
+        "$folder/$prefix-highlight.min.js"
+    )
+    # 一覧に無い名前と、ほかの場所の同じ名前は対象に残す。
+    included_scripts+=(
+        "$folder/$prefix-highlight-other.min.js"
+        "$folder/own.js"
+        "Sources/$prefix-highlight.min.js"
+        "nested/$folder/$prefix-highlight.min.js"
+    )
+}
+add_highlight_scripts GitZone gitzone
+add_highlight_scripts NocturnalArc nocturnalarc
 for path in "${excluded_scripts[@]}" "${included_scripts[@]}"; do
     mkdir -p "$(dirname "$REPO/$path")"
     printf 'var a=1;function b(){return a}' >"$REPO/$path"
