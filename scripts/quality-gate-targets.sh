@@ -91,7 +91,21 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source_paths="$(mktemp "${TMPDIR:-/tmp}/quality-gate-targets-source.XXXXXX")"
 filtered_paths="$(mktemp "${TMPDIR:-/tmp}/quality-gate-targets-filtered.XXXXXX")"
 all_paths="$(mktemp "${TMPDIR:-/tmp}/quality-gate-targets-all.XXXXXX")"
-trap 'rm -f "$source_paths" "$filtered_paths" "$all_paths"' EXIT
+shebang_paths="$(mktemp "${TMPDIR:-/tmp}/quality-gate-targets-shebang.XXXXXX")"
+listing_file="$(mktemp "${TMPDIR:-/tmp}/quality-gate-targets-listing.XXXXXX")"
+trap 'rm -f "$source_paths" "$filtered_paths" "$all_paths" "$shebang_paths" "$listing_file"' EXIT
+
+# file一覧はfileへ書き出し、gitの終了codeを確かめてから読む。途中で失敗した
+# 一覧を読むと、読めなかった分が検査の対象から黙って外れるため、全体を失敗にする。
+# 条件式の中から呼ばれるとerrexitが効かないので、ここで直接終了する。
+write_listing() {
+    local status=0
+    git -C "$repo" "$@" >"$listing_file" || status=$?
+    if [[ "$status" -ne 0 ]]; then
+        printf 'error: failed to list %s targets (status %s)\n' "$mode" "$status" >&2
+        exit 2
+    fi
+}
 
 write_scope_paths() {
     local output="$1"
@@ -122,22 +136,50 @@ load_staged_index_paths() {
     [[ "$staged_index_paths_loaded" -eq 0 ]] || return 0
     staged_index_paths_loaded=1
     local record path
+    write_listing ls-files -s -z
     while IFS= read -r -d '' record; do
         [[ -n "$record" ]] || continue
         path="${record#*$'\t'}"
         [[ -n "$path" ]] || continue
         staged_index_paths["p_$path"]=1
-    done < <(git -C "$repo" ls-files -s -z)
+    done <"$listing_file"
+}
+
+# headのtreeも1回にまとめる。path単位の`git cat-file -e`は数千fileの差分で
+# 数十秒かかる。`git cat-file -e "$head:$path"`は手元のobject databaseに
+# そのpathのobjectが在るかだけを見るため、tree(040000)は在り、gitlink(160000)は
+# 親repoにobjectが無ければ在らない。ls-treeのmodeで同じ判定にし、gitlinkだけは
+# objectの有無が結果を分けるので従来どおり`git cat-file -e`で確かめる。
+declare -A head_tree_modes=()
+head_tree_modes_loaded=0
+load_head_tree_modes() {
+    [[ "$head_tree_modes_loaded" -eq 0 ]] || return 0
+    head_tree_modes_loaded=1
+    local record meta path
+    write_listing ls-tree -r -t -z --full-tree "$head"
+    while IFS= read -r -d '' record; do
+        [[ -n "$record" ]] || continue
+        meta="${record%%$'\t'*}"
+        path="${record#*$'\t'}"
+        [[ -n "$path" ]] || continue
+        head_tree_modes["p_$path"]="${meta%% *}"
+    done <"$listing_file"
 }
 
 scope_path_exists() {
     local path="$1"
+    local object_mode
     case "$mode" in
     staged)
         load_staged_index_paths
         [[ -n "${staged_index_paths[p_$path]+x}" ]]
         ;;
     changed)
+        load_head_tree_modes
+        object_mode="${head_tree_modes[p_$path]-}"
+        [[ -n "$object_mode" ]] || return 1
+        # gitlink(160000)は、親repoにそのobjectが在る場合だけ`git cat-file -e`が成功する。
+        [[ "$object_mode" != "160000" ]] && return 0
         git -C "$repo" cat-file -e "$head:$path" 2>/dev/null
         ;;
     all)
@@ -181,6 +223,53 @@ is_scope_expansion_path() {
     return 1
 }
 
+# 拡張子の無いscriptの判定は、変更fileの数だけ`git show`を起動すると遅い。
+# 先頭行の判定に必要なshebangをどこかに含むfileだけをgit grepで絞り込み、
+# 実際の先頭行の判定は1fileずつ行う。git grepはpath数が増えても起動回数が
+# 増えないよう、引数長で失敗しない範囲へ分けて起動する。
+shebang_grep_batch_size=2000
+declare -A shebang_candidates=()
+shebang_candidates_loaded=0
+
+collect_shebang_candidates() {
+    local status=0
+    local record
+    : >"$shebang_paths"
+    GIT_LITERAL_PATHSPECS=1 git -C "$repo" -c core.quotepath=false \
+        grep -l -z -E -e '^#!.*(bash|sh|zsh|ksh|dash)([[:space:]]|$)' "$head" -- "$@" >"$shebang_paths" || status=$?
+    case "$status" in
+    0 | 1) ;;
+    *)
+        printf 'error: git grep failed while resolving shell script targets (status %s)\n' "$status" >&2
+        exit 2
+        ;;
+    esac
+    # revisionを渡したgit grepは`<revision>:<path>`を返すので、渡したrevisionの
+    # 接頭辞だけを外す。path側の`:`はそのまま残す。
+    while IFS= read -r -d '' record; do
+        [[ -n "$record" ]] || continue
+        record="${record#"$head":}"
+        shebang_candidates["p_$record"]=1
+    done <"$shebang_paths"
+}
+
+load_shebang_candidates() {
+    [[ "$shebang_candidates_loaded" -eq 0 ]] || return 0
+    shebang_candidates_loaded=1
+    local -a pending=()
+    local path
+    while IFS= read -r -d '' path; do
+        pending+=("$path")
+        if ((${#pending[@]} >= shebang_grep_batch_size)); then
+            collect_shebang_candidates "${pending[@]}"
+            pending=()
+        fi
+    done <"$filtered_paths"
+    if ((${#pending[@]} > 0)); then
+        collect_shebang_candidates "${pending[@]}"
+    fi
+}
+
 matches_kind() {
     local path="$1"
     local object
@@ -218,6 +307,10 @@ matches_kind() {
             fi
         else
             if [[ "$mode" == "changed" ]]; then
+                # 先頭行を読む対象は、shebangを含むfileだけへ1回のgit grepで絞る。
+                # 判定そのものは従来どおり1fileずつ先頭行を読んで行う。
+                load_shebang_candidates
+                [[ -n "${shebang_candidates[p_$path]+x}" ]] || return 1
                 object="$head:$path"
             else
                 object=":$path"
@@ -259,7 +352,13 @@ go_manifest_exists() {
     local path="$1"
     local entry
     case "$mode" in
-    changed) entry="$(git -C "$repo" ls-tree "$head" -- "$path")" ;;
+    changed)
+        load_head_tree_modes
+        case "${head_tree_modes[p_$path]-}" in
+        '100644' | '100755') return 0 ;;
+        *) return 1 ;;
+        esac
+        ;;
     *) entry="$(git -C "$repo" ls-files --stage -- "$path")" ;;
     esac
     case "$entry" in
