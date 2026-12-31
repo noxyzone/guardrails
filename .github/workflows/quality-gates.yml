@@ -458,9 +458,4 @@ jobs:
         run: |
           set -euo pipefail
 
-          targets="$RUNNER_TEMP/quality-gate-targets/swift.bin"
-          if [[ -s "$targets" ]]; then
-            while IFS= read -r -d '' path; do
-              printf './%s\0' "$path"
-            done <"$targets" | xargs -0 swiftformat --lint --config .guardrails/.swiftformat
-          fi
+          .guardrails/scripts/swiftformat-lint.sh --files-from "$RUNNER_TEMP/quality-gate-targets/swift.bin" --config .guardrails/.swiftformat

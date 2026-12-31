@@ -310,9 +310,7 @@ for required in \
     'xargs -0 -r shellcheck --' \
     'xargs -0 ast-grep scan --config .guardrails/sgconfig.yml --report-style short --' \
     'xargs -0 bash .guardrails/scripts/swiftlint.sh lint --force-exclude --no-cache --config .guardrails/.swiftlint.yml --' \
-    'while IFS= read -r -d '\'''\'' path; do' \
-    'printf '\''./%s\0'\'' "$path"' \
-    'done <"$targets" | xargs -0 swiftformat --lint --config .guardrails/.swiftformat'; do
+    '.guardrails/scripts/swiftformat-lint.sh --files-from "$RUNNER_TEMP/quality-gate-targets/swift.bin" --config .guardrails/.swiftformat'; do
     if ! rg -Fq "$required" "$WORKFLOW"; then
         echo "FAIL: QualityGates must NUL-delimit file arguments using supported tool options: $required" >&2
         exit 1
@@ -338,7 +336,7 @@ for forbidden in \
     'brew install swiftlint' \
     'runs-on: macos' \
     'bin/macos-arm64' \
-    'xargs -0 swiftformat --lint --config .guardrails/.swiftformat <"\$targets"' \
+    'xargs -0 swiftformat' \
     'range_mode=direct' \
     'scope_args=\(--all\)' \
     'scope_args=\(--changed' \
@@ -355,11 +353,6 @@ done
 
 if rg -Fq '$HOME/.local/bin' "$WORKFLOW"; then
     echo "FAIL: QualityGates must not assume pipx installs applications under HOME/.local/bin" >&2
-    exit 1
-fi
-
-if rg -Fq 'xargs -0 swiftformat --lint --config .guardrails/.swiftformat --' "$WORKFLOW"; then
-    echo "FAIL: QualityGates must not pass the unsupported -- option to SwiftFormat" >&2
     exit 1
 fi
 

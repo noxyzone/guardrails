@@ -85,4 +85,25 @@ for rule in indent redundantReturn; do
     fi
 done
 
+# QualityGatesが呼ぶ台本も、実物のSwiftFormatで同じ合否と同じ指摘を返す。
+mkdir "$WORK/tool"
+ln -s "$SWIFTFORMAT" "$WORK/tool/swiftformat"
+lint_targets() {
+    printf '%s\0' "$@" >"$WORK/targets.bin"
+    (cd "$WORK" && PATH="$WORK/tool:$PATH" "$ROOT_DIR/scripts/swiftformat-lint.sh" --files-from targets.bin --config "$ROOT_DIR/.swiftformat")
+}
+if ! lint_targets format-ok.swift >"$WORK/gate-ok.log" 2>&1; then
+    cat "$WORK/gate-ok.log" >&2
+    fail "swiftformat-lint.sh must accept the formatted fixture on $platform"
+fi
+if lint_targets format-bad.swift format-ok.swift >"$WORK/gate-bad.log" 2>&1; then
+    fail "swiftformat-lint.sh must reject the unformatted fixture on $platform"
+fi
+for rule in indent redundantReturn; do
+    if ! grep -Fq "($rule)" "$WORK/gate-bad.log"; then
+        cat "$WORK/gate-bad.log" >&2
+        fail "swiftformat-lint.sh must report the $rule rule on $platform"
+    fi
+done
+
 echo 'PASS'

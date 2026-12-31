@@ -80,7 +80,7 @@ Shebang、ShellCheck、LLMCLIStreamは、GitZoneが同梱するGitの配布物`V
 - gitleaks
   symlinkと存在しないpathを除外し、標準ルールを継承する`gitleaks-default.toml`と、追加ルールの共有`.gitleaks.toml`を両方検査します。前者は照合済みの文書SHA-256値3件だけを`generic-api-key`から完全一致で除外し、未知のハッシュや別の秘密情報は除外しません。SecretLint recommendで検出していたnpm token、低entropy GitHub PAT、汎用password代入も追加ルールで維持し、ダミー値と文書ハッシュの陽性・陰性を`tests/gitleaks-config-test.sh`で固定します。
 - QualityGates
-  PRの変更ファイルを判定し、対象ファイル種別がないjobはskipします。Ubuntu側でActionlint、zizmor、gitleaks、GoFormat、Treefmtの非Swift対象、TextSpacing、Typos、YAMLLint、Localization、MarkdownLint、Oxlint、OSV-Scanner、Ruff、Shebang、ShellCheck、LLMCLIStreamを実行し、Swift変更時は同じUbuntu側でast-grep、SwiftLint、SwiftFormatを実行します。SwiftLintはSourceKit同梱の公式コンテナ、ast-grepとSwiftFormatはvendored Linuxバイナリを使います。最後に`quality_gates`jobで結果を集約します。Actionlintとzizmorは`.github/workflows`直下の`.yml`と`.yaml`だけを読み、削除済みworkflowとサブディレクトリは対象にしません。OSV-Scannerは`Package.resolved`を含むlockfile変更を検査します。
+  PRの変更ファイルを判定し、対象ファイル種別がないjobはskipします。Ubuntu側でActionlint、zizmor、gitleaks、GoFormat、Treefmtの非Swift対象、TextSpacing、Typos、YAMLLint、Localization、MarkdownLint、Oxlint、OSV-Scanner、Ruff、Shebang、ShellCheck、LLMCLIStreamを実行し、Swift変更時は同じUbuntu側でast-grep、SwiftLint、SwiftFormatを実行します。SwiftLintはSourceKit同梱の公式コンテナ、ast-grepとSwiftFormatはvendored Linuxバイナリを使います。SwiftFormatは`scripts/swiftformat-lint.sh`から1ファイルずつ、CPUの数まで同時に起動します。1回の起動へ全ファイルを渡すと、CPUの少ないrunnerでは順番待ちだけで1規則ごとの時間の上限を超え、違反が無くても失敗するためです。最後に`quality_gates`jobで結果を集約します。Actionlintとzizmorは`.github/workflows`直下の`.yml`と`.yaml`だけを読み、削除済みworkflowとサブディレクトリは対象にしません。OSV-Scannerは`Package.resolved`を含むlockfile変更を検査します。
 - GoFormat
   Go 1.25.0の`gofmt`を使い、変更された`*.go`だけをcheck-onlyで検査します。`go.mod`が変更された場合は、同じリポジトリの全tracked `*.go`へ対象を拡張します。整形や再stageは行いません。
 - Treefmt
