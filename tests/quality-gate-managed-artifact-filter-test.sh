@@ -236,12 +236,20 @@ for required in \
     'xargs -0 -r zizmor --offline --no-progress --config .guardrails/.zizmor.yml --' \
     'xargs -0 -r shellcheck --' \
     'xargs -0 bash .guardrails/scripts/swiftlint.sh lint' \
-    'xargs -0 swiftformat --lint'; do
+    '.guardrails/scripts/swiftformat-lint.sh --files-from "$RUNNER_TEMP/quality-gate-targets/swift.bin"'; do
     if ! rg -Fq "$required" "$WORKFLOW"; then
         printf 'FAIL: QualityGates does not preserve safe file arguments: %s\n' "$required" >&2
         exit 1
     fi
 done
+
+# SwiftFormatへの受け渡しはworkflowの外にあるので、NUL区切りのまま渡すことをscript側で確かめる。
+# shellcheck disable=SC2016
+if ! rg -Fq 'xargs -0 -n 1 -P "$jobs" "${BASH_SOURCE[0]}" --config "$config" --one <"$files_from"' \
+    "$ROOT_DIR/scripts/swiftformat-lint.sh"; then
+    printf 'FAIL: swiftformat-lint.sh does not preserve safe file arguments\n' >&2
+    exit 1
+fi
 
 # shellcheck disable=SC2016
 for forbidden in \
